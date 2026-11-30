@@ -397,3 +397,16 @@ export const BENCH = {
   /** The salt bowl's size on the bench. */
   bowlScale: 0.5,
 };
+
+/** New equipment turns up at the start of the shift that adds it: you see it arrive. */
+export const ARRIVE = {
+  /** The second fryer is wheeled in from the right: how long after the shift starts, and how long the roll takes (seconds). */
+  fryerDelay: 0.7,
+  fryerSeconds: 1.3,
+  /** A new flavor's bin drops into the freezer the first time it's opened that shift: fall time, drop height (world units), and the bounce. */
+  binSeconds: 0.45,
+  binHeight: 12,
+  binBounce: 0.5,
+  /** How far open the freezer has to be before the bin drops (0 to 1). */
+  binAfterOpen: 0.85,
+};

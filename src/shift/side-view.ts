@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { FLAVORS, SHIFT_FLAVORS } from '../config/flavors';
-import { FREEZER, PASS, PLATE, STATION, STAGE, BENCH } from '../config/shift';
+import { ARRIVE, FREEZER, PASS, PLATE, STATION, STAGE, BENCH } from '../config/shift';
 import { BASKET, BOX, RAV, WORLD } from '../config/toss';
 import { SCREENS } from '../config/screens';
 import { foodGeometry, bagModel, basketModel, BOWL_STEEL, bowlRim, binModel, chestFreezerModel, clamshellModel, mixingBowlProfile, ravGeometry, stageBasketModel } from '../render/models';
-import { haptic, sfx } from '../ui/feel';
+import { haptic, perc, sfx } from '../ui/feel';
 import { STAMPS } from '../config/stamps';
 import { type Gesture, prompt } from '../ui/prompt';
 import { pop, stamp, stampFrom } from '../ui/stamp';
@@ -176,6 +176,8 @@ export class SideView {
   private bagSquash: number[] = [];
   /** Each bin's lid: how far off it is (0 shut, 1 standing in front), and until when it stays off. */
   private binOpen: number[] = [];
+  /** A new flavor's bin, waiting to drop into the freezer (or dropping): which, how long it's been falling, and how far up it's drawn. */
+  private binDrop: { i: number; t: number; off: number; landed: boolean } | null = null;
   private binOpenUntil: number[] = [];
   private ravs: RavMeshes;
   private particles = new Particles();
@@ -220,6 +222,12 @@ export class SideView {
 
   private binRows: number[] = [];
   private rowLift = 0;
+
+  /** A new flavor is on this shift: its bin drops in the first time the freezer's opened. */
+  arriveBin(i: number) {
+    if (this.binDrop) this.bags[this.binDrop.i]?.position.setY((this.bags[this.binDrop.i]?.position.y ?? 0) - this.binDrop.off);
+    this.binDrop = { i, t: 0, off: 0, landed: false };
+  }
 
   /** The menu grew: lay the bins out again. */
   private syncBins() {
@@ -984,6 +992,24 @@ export class SideView {
     });
     this.syncBins();
     const nowMs = performance.now();
+    const drop = this.binDrop;
+    const dropping = drop ? this.bags[drop.i] : null;
+    if (drop && dropping) {
+      if (this.k.scene === 'freezer' && this.chestOpen >= ARRIVE.binAfterOpen) drop.t += dt;
+      const u = drop.t / ARRIVE.binSeconds;
+      // It falls, lands with a thump (its lid jumps), and settles.
+      const off = u < 1 ? ARRIVE.binHeight * (1 - u * u) : u < 1.6 ? ARRIVE.binBounce * Math.sin(((u - 1) / 0.6) * Math.PI) : 0;
+      dropping.position.y += off - drop.off;
+      drop.off = off;
+      if (!drop.landed && u >= 1) {
+        drop.landed = true;
+        perc.kick(1);
+        perc.tom(90, 0.8, 0.04);
+        haptic(25);
+        this.binOpenUntil[drop.i] = nowMs + 700;
+      }
+      if (u >= 1.6) this.binDrop = null;
+    }
     this.bags.forEach((b, i) => {
       // The lid: off and standing in front while you're reaching in, back on when you've stopped.
       const lid = b.userData.lid as THREE.Object3D | undefined;
