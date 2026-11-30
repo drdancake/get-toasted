@@ -34,9 +34,41 @@ export function setMuted(on: boolean) {
 }
 let muted = false;
 
+// The pulse. When the kitchen is keeping time, every sound effect waits for the next line of its grid:
+// the offset is worked out once per effect (so a sound made of several parts stays in one piece) and
+// added to everything that effect plays.
+let quant: ((name: string) => number) | null = null;
+let qOff = 0;
+/** Give every sound effect a delay to the grid (seconds), or null to play them as they come. */
+export function setQuantize(fn: ((name: string) => number) | null) {
+  quant = fn;
+}
+function quantized<T extends object>(o: T): T {
+  return new Proxy(o, {
+    get(t, p, r) {
+      const f = Reflect.get(t, p, r) as unknown;
+      if (typeof f !== 'function' || p === 'sizzle') return f;
+      return (...a: unknown[]) => {
+        const was = qOff;
+        if (!was && quant) qOff = quant(String(p));
+        try {
+          return (f as (...x: unknown[]) => unknown).apply(t, a);
+        } finally {
+          qOff = was;
+        }
+      };
+    },
+  });
+}
+/** The sound card's clock, and how far behind it the speaker is. Null until sound is unlocked and running. */
+export function audioClock() {
+  if (!ctx || ctx.state !== 'running') return null;
+  return { now: ctx.currentTime, latency: ctx.outputLatency || ctx.baseLatency || 0 };
+}
+
 function tone(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number, delay = 0) {
   if (!ctx || !master) return;
-  const t = ctx.currentTime + delay;
+  const t = ctx.currentTime + delay + qOff;
   const o = ctx.createOscillator();
   const g = ctx.createGain();
   o.type = type;
@@ -52,7 +84,7 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, slid
 
 function burst(dur: number, freq: number, q: number, vol: number, sweepTo?: number, delay = 0) {
   if (!ctx || !master || !noise) return;
-  const t = ctx.currentTime + delay;
+  const t = ctx.currentTime + delay + qOff;
   const src = ctx.createBufferSource();
   src.buffer = noise;
   const f = ctx.createBiquadFilter();
@@ -147,12 +179,12 @@ function hit(name: KitVoice, vol: number, delay = 0, rate = 1) {
   const g = ctx.createGain();
   g.gain.value = vol;
   src.connect(g).connect(master);
-  src.start(ctx.currentTime + delay);
+  src.start(ctx.currentTime + delay + qOff);
   return true;
 }
 
 /** The groove's drum kit. Every voice takes a loudness (0..1) and an optional delay in seconds. Tuned voices take a pitch in Hz. */
-export const perc = {
+const percRaw = {
   kick: (v: number, d = 0) => v > 0.005 && (hit('kick', 0.9 * v, d) || tone(110, 0.14, 'sine', 0.5 * v, 44, d)),
   tom: (hz: number, v: number, d = 0) => v > 0.005 && (hit('tom', 0.8 * v, d, hz / KIT_PITCH.tom) || tone(hz * 1.5, 0.2, 'sine', 0.4 * v, hz, d)),
   conga: (hz: number, v: number, d = 0) => {
@@ -175,6 +207,11 @@ export const perc = {
   },
   crash: (v: number, d = 0) => v > 0.005 && (hit('crash', 0.55 * v, d) || burst(0.7, 5200, 0.5, 0.26 * v, 3000, d)),
 };
+
+/** The kit as the game plays it (on the grid when the pulse is running), and as the beat itself plays it (exactly when asked). */
+export const perc = quantized(percRaw);
+export const rawPerc = percRaw;
+export const synth = { tone, burst };
 
 /** Roughly where each tuned recording sits, in Hz: asking for that pitch plays it as recorded. */
 const KIT_PITCH = { tom: 110, conga: 250, block: 1000 };
@@ -199,7 +236,7 @@ export const drums = {
   },
 };
 
-export const sfx = {
+const sfxRaw = {
   /** The freezer: the seal letting go and a breath of cold on the way up; a soft thump coming down. */
   freezerOpen: () => {
     burst(0.07, 900, 1.2, 0.3);
@@ -273,6 +310,8 @@ export const sfx = {
     sizzleGain.gain.setTargetAtTime(Math.min(0.12, level * 0.05), ctx.currentTime, 0.15);
   },
 };
+
+export const sfx = quantized(sfxRaw);
 
 // Haptics. Android: the Vibration API. iPhone: Safari has no vibration API,
 // but toggling a native switch control gives a light tick on iOS 18+. It only
