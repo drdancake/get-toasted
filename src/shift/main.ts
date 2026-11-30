@@ -1,6 +1,6 @@
 import { LEVELS } from '../config/levels';
 import * as THREE from 'three';
-import { unlockAudio } from '../ui/feel';
+import { haptic, rawPerc, setQuantize, unlockAudio } from '../ui/feel';
 import { Cabinet } from './cabinet';
 import { ShiftHud } from './hud';
 import { Kitchen, SAUCE_FOR } from './kitchen';
@@ -19,6 +19,9 @@ import { TicketLayer } from './ticket-layer';
 import { StageView } from './stage-view';
 import { PLATE, STAGE } from '../config/shift';
 import { BEAT } from '../config/beat';
+import { PULSE } from '../config/pulse';
+import { SHIFT } from '../config/shifts';
+import { Pulse } from '../ui/pulse';
 import { VIRAL } from '../config/arcade';
 import { Beat } from '../ui/beat';
 import { quality } from '../render/quality';
@@ -61,6 +64,17 @@ const k = new Kitchen();
 const beat = new Beat();
 /** The groove: percussion that reflects how the shift is going. */
 const groove = new Groove();
+// The pulse: the kitchen keeps time (see config/pulse.ts). Every sound effect goes on its grid; an alarm goes on the beat.
+const pulse = new Pulse();
+setQuantize((name) => (pulse.running ? pulse.toGrid(name === 'alarm' ? 1 : 4) : 0));
+// Where the last touch was, for the ring that answers an on-beat action.
+const lastTouch = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+window.addEventListener('pointerdown', (e) => ((lastTouch.x = e.clientX), (lastTouch.y = e.clientY)), true);
+window.addEventListener('pointermove', (e) => ((lastTouch.x = e.clientX), (lastTouch.y = e.clientY)), true);
+const pulseGlow = document.createElement('div');
+pulseGlow.className = 'pulse-glow';
+let glowShown = 0;
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 k.stage = stageOn;
 const cabinet = new Cabinet();
 const classic = stageOn ? null : new StationView(canvas, ui, k);
@@ -366,6 +380,24 @@ const TURN_TOP = 0.26;
 let expoRoot: HTMLElement | null = null;
 let beepDue = false;
 let slotsLaid = -1;
+let pulseAt = 0;
+/** How much to add to a timer with this long left so it ends on a beat (seconds, within half a beat either way). */
+function snapToBeat(left: number) {
+  const spb = 60 / pulse.bpm;
+  const over = (left + (spb - pulse.toGrid(1))) % spb;
+  return over < spb / 2 ? -over : spb - over;
+}
+/** The ring that answers an on-beat action, where the finger was. */
+function onBeatRing(run: number) {
+  if (calm) return;
+  const ring = document.createElement('div');
+  ring.className = 'pulse-ring' + (run >= PULSE.pocket ? ' hot' : '');
+  ring.style.left = `${lastTouch.x}px`;
+  ring.style.top = `${lastTouch.y}px`;
+  if (run > 1) ring.textContent = `×${run}`;
+  ui.appendChild(ring);
+  window.setTimeout(() => ring.remove(), 520);
+}
 // A slow device draws at a lower resolution; when that changes, every canvas takes the new one.
 quality.onChange = () => {
   renderer.setPixelRatio(quality.ratio);
@@ -380,6 +412,11 @@ function frame(t: number) {
   const now = t / 1000;
   renderer.info.reset();
   demo.update(dt);
+  // With the pulse on, a ticket that's due waits for the bar line to print.
+  if (pulse.running && PULSE.ticketsOnBar && k.phase === 'playing') {
+    const due = k as unknown as { nextTicketAt: number };
+    if (due.nextTicketAt <= k.time + dt && pulse.toBar() > dt + 0.02) due.nextTicketAt = k.time + dt + 0.001;
+  }
   k.update(dt);
   // The close-up views move on the same clock as everything else.
   ladle.tick(dt);
@@ -396,10 +433,63 @@ function frame(t: number) {
     if (beepDue) timers.handle({ type: 'timerBeep', channel: 0 });
     beepDue = false;
   }
+  // The pulse runs through a whole run (a heartbeat between shifts and while paused), and not at all on the title or under the demo.
+  const pulsing = pulse.enabled && !demo.on && (k.phase === 'playing' || k.phase === 'paused' || k.phase === 'between');
+  if (pulsing && !pulse.running) pulse.start(k.shift);
+  else if (!pulsing && pulse.running) pulse.stop();
+  groove.external = pulse.running;
+  document.body.classList.toggle('pulse-on', pulse.running);
+  if (pulse.running) {
+    const frying: number[] = [];
+    k.slots.forEach((st, i) => st.length && frying.push(i));
+    const lefts: number[] = [];
+    k.timers.forEach((_, i) => {
+      const left = k.timerLeft(i);
+      if (left !== null && left > 0) lefts.push(left);
+    });
+    pulse.update(
+      { playing: k.phase === 'playing', frying, tickets: k.tickets.length, groove: groove.level, silent: groove.silent, lastCall: !k.prep && k.shiftLeft <= SHIFT.lastCall, timers: lefts },
+      Math.min(0.1, Math.max(0, now - pulseAt)),
+    );
+  }
+  pulseAt = now;
+  // The picture breathes with it: a touch brighter on the beat, and a glow round the edge.
+  const env = pulse.running && !calm ? pulse.env : 0;
+  renderer.toneMappingExposure = 1.22 * (1 + PULSE.pump * env);
+  if (Math.abs(env - glowShown) > 0.03 || (env === 0 && glowShown !== 0)) {
+    glowShown = env;
+    pulseGlow.style.opacity = String(env * PULSE.glow);
+  }
   const grooving = GROOVE.enabled && !demo.on && k.phase === 'playing';
   if (grooving) groove.update(dt, k.time);
   hud.groove(grooving || k.phase === 'paused' ? groove.level : 0, groove.silent);
   for (const ev of k.events) {
+    if (pulse.running) {
+      // A new shift: the beat starts over, a notch faster, with a bar of count-in.
+      if (ev.type === 'shiftStart') pulse.start(ev.shift);
+      // A timer set now would go off between beats: nudge it (by less than half a beat) so it lands on one.
+      if (ev.type === 'timerStart') {
+        const tm = k.timers[ev.channel];
+        if (tm && tm.start !== null) tm.end += snapToBeat(tm.end - k.time);
+      }
+      // Done on the beat: the run grows, a ring pops where you touched, and it pays a little more each time.
+      if (k.phase === 'playing' && PULSE.actions.includes(ev.type)) {
+        const run = pulse.hit();
+        if (run) {
+          const pts = PULSE.points * Math.min(run, PULSE.streakCap);
+          k.points += pts;
+          groove.level = Math.min(1, groove.level + PULSE.groove);
+          hud.beatPop(pts, run);
+          onBeatRing(run);
+          if (PULSE.milestones.includes(run)) {
+            hud.note(run >= 16 ? `LOCKED IN · ${run} ON THE BEAT` : `IN THE POCKET · ${run} ON THE BEAT`, now);
+            hud.lights('green', 1.4);
+            rawPerc.crash(0.5 * PULSE.volume);
+            haptic(20);
+          }
+        }
+      }
+    }
     // The shift that adds a fryer or a flavor shows it turning up.
     if (ev.type === 'shiftStart' && !k.prep && !demo.on && ev.shift > 1 && ev.shift <= LEVELS.length) {
       const was = LEVELS[ev.shift - 2];
@@ -521,7 +611,7 @@ function frame(t: number) {
 requestAnimationFrame(frame);
 
 // Test hook for automated playtests (harmless in production).
-(window as unknown as { __shift: unknown }).__shift = { quality, beat, groove, demo, k, station, side, cabinet, hud, ladle, boxFocus, sharpie, renderer };
+(window as unknown as { __shift: unknown }).__shift = { pulse, quality, beat, groove, demo, k, station, side, cabinet, hud, ladle, boxFocus, sharpie, renderer };
 
 // The switch between the one stage and the classic view, on the title screen.
 const stageBtn = document.createElement('button');
@@ -536,6 +626,28 @@ stageBtn.addEventListener('click', () => {
   location.reload();
 });
 ui.appendChild(stageBtn);
+// The pulse's switch, on the title screen: the kitchen keeps time, or it doesn't. Remembered on this machine.
+const pulseBtn = document.createElement('button');
+pulseBtn.className = 'stage-switch pulse-switch';
+const pulseLabel = () => {
+  pulseBtn.textContent = pulse.enabled ? 'PULSE · ON' : 'PULSE · OFF';
+  pulseBtn.classList.toggle('off', !pulse.enabled);
+};
+pulseLabel();
+pulseBtn.addEventListener('click', () => {
+  pulse.setEnabled(!pulse.enabled);
+  pulseLabel();
+});
+ui.appendChild(pulseBtn);
+ui.appendChild(pulseGlow);
+// Each beat as it's heard: the lamps step, Matt nods, and whatever thumps, thumps.
+pulse.onBeat = (b, bar) => {
+  hud.pulse(b, 0);
+  if (calm) return;
+  document.body.dataset.beat = b % 2 ? 'b' : 'a';
+  document.body.dataset.bar = bar ? '1' : '0';
+};
+pulse.onStreakEnd = () => undefined;
 // The operator's music switch, on the title screen: the drums on or off, remembered on this machine.
 const musicBtn = document.createElement('button');
 musicBtn.className = 'stage-switch music-switch';
@@ -549,6 +661,7 @@ ui.appendChild(musicBtn);
 window.setInterval(() => {
   stageBtn.hidden = k.phase !== 'title';
   musicBtn.hidden = !BEAT.enabled || k.phase !== 'title';
-  document.body.classList.toggle('no-beat', !BEAT.enabled);
+  pulseBtn.hidden = k.phase !== 'title' || demo.on;
+  document.body.classList.toggle('no-beat', !BEAT.enabled && !pulse.running);
   document.body.classList.toggle('demo-on', demo.on);
 }, 300);

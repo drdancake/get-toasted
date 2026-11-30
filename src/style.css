@@ -1391,3 +1391,35 @@ body.box-focusing .clockout-btn, body.box-focusing .station-ui .station-bar { vi
 /* Same for the sauce tables: their panel is a window now, so what it used to cover has to step aside, and its title needs its own paper. */
 .ladle-ui .ladle-top { background: var(--cream); border-radius: 18px 18px 0 0; }
 body.saucing .clockout-btn, body.saucing .spike { visibility: hidden; }
+
+/* The pulse: the kitchen keeps time, and the screen keeps it with it. Every beat restarts a short
+   animation (two names, alternated, so it restarts); the first beat of the bar hits harder. */
+@keyframes thump-a { from { scale: 1.07; } to { scale: 1; } }
+@keyframes thump-b { from { scale: 1.07; } to { scale: 1; } }
+@keyframes bump-a { from { scale: 1.022; filter: brightness(1.1); } to { scale: 1; filter: none; } }
+@keyframes bump-b { from { scale: 1.022; filter: brightness(1.1); } to { scale: 1; filter: none; } }
+@keyframes flash-a { from { filter: brightness(1.22); } to { filter: none; } }
+@keyframes flash-b { from { filter: brightness(1.22); } to { filter: none; } }
+body.pulse-on[data-beat="a"] .score { animation: thump-a 0.26s ease-out; transform-origin: left center; }
+body.pulse-on[data-beat="b"] .score { animation: thump-b 0.26s ease-out; transform-origin: left center; }
+body.pulse-on[data-beat="a"] .freezer-btn span { animation: thump-a 0.26s ease-out; display: inline-block; }
+body.pulse-on[data-beat="b"] .freezer-btn span { animation: thump-b 0.26s ease-out; display: inline-block; }
+body.pulse-on[data-beat="a"] .timer-lcd { animation: flash-a 0.3s ease-out; }
+body.pulse-on[data-beat="b"] .timer-lcd { animation: flash-b 0.3s ease-out; }
+body.pulse-on[data-beat="a"][data-bar="1"] .timer-face { animation: bump-a 0.34s ease-out; }
+body.pulse-on[data-beat="b"][data-bar="1"] .timer-face { animation: bump-b 0.34s ease-out; }
+body.pulse-on .beat-lamps i.on { transform: scale(1.35); }
+/* A glow round the edge of the screen in the flag's colors, as bright as the beat is fresh. */
+.pulse-glow { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0;
+  box-shadow: inset 0 0 46px 6px #1f9d55aa, inset 0 0 120px 20px #d7282f55; }
+body[data-bar="1"] .pulse-glow { box-shadow: inset 0 0 60px 10px #fffdf6cc, inset 0 0 130px 26px #d7282f77; }
+/* On the beat: a ring opens where you touched, with the run you're on. */
+.pulse-ring { position: fixed; z-index: 45; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%;
+  border: 5px solid #1f9d55; box-shadow: 0 0 0 3px #fffdf6, 0 0 18px #1f9d55; pointer-events: none;
+  display: grid; place-items: center; font-weight: 900; font-size: 18px; color: #fffdf6; text-shadow: 0 2px 0 #2a1d12, 0 0 6px #2a1d12;
+  animation: pulse-ring 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; }
+.pulse-ring.hot { border-color: #d7282f; box-shadow: 0 0 0 3px #f2c14e, 0 0 24px #d7282f; }
+@keyframes pulse-ring { from { transform: scale(0.35); opacity: 1; } to { transform: scale(2.1); opacity: 0; } }
+.pulse-switch { left: 12px; right: auto; bottom: auto; top: calc(34px + env(safe-area-inset-top)); transform: none; white-space: nowrap; padding: 9px 13px; background: #1f9d55; color: #fffdf6; letter-spacing: 1px; }
+.pulse-switch.off { background: #2b2420; color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { body.pulse-on .score, body.pulse-on .timer-lcd, body.pulse-on .timer-face, body.pulse-on .freezer-btn span { animation: none !important; } }

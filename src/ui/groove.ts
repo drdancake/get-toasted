@@ -29,6 +29,8 @@ export class Groove {
   /** This run: [seconds, what] for everything read. */
   log: [number, string][] = [];
   private phase = 0;
+  /** Something else is keeping time (the pulse): no bed of its own, and its sounds go on that grid, not this one. */
+  external = false;
   private time = 0;
   private rolls = new Map<string, { i: number; at: number }>();
   private recent: number[] = [];
@@ -66,6 +68,7 @@ export class Groove {
 
   /** Seconds from now to the next sixteenth of the bed (0 if we're on one). */
   private toGrid() {
+    if (this.external) return 0;
     const p = this.phase * 4;
     const f = p - Math.floor(p);
     return f < 0.18 ? 0 : ((1 - f) * 60) / GROOVE.bpm / 4;
@@ -79,7 +82,7 @@ export class Groove {
     const was = Math.floor(this.phase * 4);
     this.phase += (dt * GROOVE.bpm) / 60;
     const now = Math.floor(this.phase * 4);
-    if (now === was) return;
+    if (now === was || this.external) return;
     const L = this.mix;
     const [l1 = 0.2, l2 = 0.45, l3 = 0.7] = GROOVE.layers;
     if (L < l1) return;
