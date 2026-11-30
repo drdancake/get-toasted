@@ -1,3 +1,4 @@
+import { LEVELS } from '../config/levels';
 import * as THREE from 'three';
 import { unlockAudio } from '../ui/feel';
 import { Cabinet } from './cabinet';
@@ -399,6 +400,13 @@ function frame(t: number) {
   if (grooving) groove.update(dt, k.time);
   hud.groove(grooving || k.phase === 'paused' ? groove.level : 0, groove.silent);
   for (const ev of k.events) {
+    // The shift that adds a fryer or a flavor shows it turning up.
+    if (ev.type === 'shiftStart' && !k.prep && !demo.on && ev.shift > 1 && ev.shift <= LEVELS.length) {
+      const was = LEVELS[ev.shift - 2];
+      const now = LEVELS[ev.shift - 1];
+      if (was && now && now.slots > was.slots && stage) stage.arriveFryer();
+      if (was && now && now.flavors > was.flavors) side.arriveBin(now.flavors - 1);
+    }
     if (GROOVE.enabled && !demo.on) {
       groove.on(ev);
       // The run's over: what was done and when goes in with the notes, to study how people really play.

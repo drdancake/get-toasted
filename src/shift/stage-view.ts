@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { FLAVORS } from '../config/flavors';
-import { FREEZER, STAGE, STATION } from '../config/shift';
+import { ARRIVE, FREEZER, STAGE, STATION } from '../config/shift';
 import { BASKET } from '../config/toss';
 import { counterModel, stageBasketModel, wallModel } from '../render/models';
-import { haptic, sfx } from '../ui/feel';
+import { haptic, perc, sfx } from '../ui/feel';
 import type { Basket, Kitchen, KitchenEvent } from './kitchen';
 import type { Rav } from './physics';
 import { RavMeshes } from './rav-meshes';
@@ -36,6 +36,10 @@ type Drag =
 export class StageView {
   private scene = new THREE.Scene();
   private fixtures = new THREE.Group();
+  /** Each fryer's parts, so one can be rolled in. */
+  private units: THREE.Group[] = [];
+  /** The newest fryer arriving: seconds since the shift began, or null. */
+  private fryerIn: { t: number; rolled: boolean; landed: boolean } | null = null;
   private ravs: RavMeshes;
   private meshes = new Map<number, THREE.Object3D>();
   /** Where each basket is drawn right now (its floor center). */
@@ -143,10 +147,12 @@ export class StageView {
     const splash = new THREE.MeshStandardMaterial({ color: '#69747c', metalness: 0.3, roughness: 0.5 });
     const dark = new THREE.MeshStandardMaterial({ color: '#2a1608', roughness: 0.9 });
     const black = new THREE.MeshStandardMaterial({ color: '#15181a', roughness: 0.6 });
+    let into: THREE.Object3D = this.fixtures;
+    this.units = [];
     const box = (bw: number, bh: number, bd: number, mat: THREE.Material, x: number, y: number, z: number) => {
       const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
       m.position.set(x, y, z);
-      this.fixtures.add(m);
+      into.add(m);
       return m;
     };
     const ledge = this.oilY;
@@ -164,6 +170,10 @@ export class StageView {
     const units = open / 2;
     for (let u = 0; u < units; u++) {
       const cx = left + (u * 2 + 1) * this.spacing + off;
+      const unit = new THREE.Group();
+      this.fixtures.add(unit);
+      this.units.push(unit);
+      into = unit;
       const uw = this.spacing * 2 - 0.12;
       // Backsplash, with the rail the baskets hang on and the flue along the top.
       box(uw, 3.0, 0.12, splash, cx, ledge + 1.5, zb - 0.1);
@@ -182,13 +192,14 @@ export class StageView {
       const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, uw + 0.04, 10), steel);
       lip.rotation.z = Math.PI / 2;
       lip.position.set(cx, ledge - 0.05, zf + 0.42);
-      this.fixtures.add(lip);
+      unit.add(lip);
       const panelH = 0.8;
       box(uw - 0.08, panelH, 0.08, brushed, cx, ledge - 0.1 - panelH / 2, zf + 0.3);
       box(0.52, 0.17, 0.03, new THREE.MeshStandardMaterial({ color: '#d7282f', roughness: 0.4 }), cx - uw * 0.3, ledge - 0.1 - panelH + 0.2, zf + 0.35);
       const doorTop = ledge - 0.14 - panelH;
       box(uw - 0.14, doorTop - this.tableY, 0.08, steel, cx, (doorTop + this.tableY) / 2, zf + 0.22);
       box(0.4, 0.13, 0.03, black, cx + (u === 0 ? 1 : -1) * uw * 0.3, doorTop - 0.55, zf + 0.27);
+      into = this.fixtures;
     }
     // The steel table in front, with the salt bowl on it.
     // Set back, so a basket you carry down to the bowl passes in front of the table.
@@ -201,7 +212,25 @@ export class StageView {
 
   /** Where a basket hangs on a slot's bar: i-th in the nest (a full one hangs in front of the empties). */
   private hangPos(slot: number, i: number) {
-    return { x: (this.slotX[slot] ?? 0) + i * STAGE.nestX, y: this.hookY + i * STAGE.nestY };
+    return { x: (this.slotX[slot] ?? 0) + this.rollX(slot) + i * STAGE.nestX, y: this.hookY + i * STAGE.nestY };
+  }
+
+  /** The second fryer has just been switched on for this shift: wheel it in. */
+  arriveFryer() {
+    this.fryerIn = { t: 0, rolled: false, landed: false };
+  }
+
+  /** How far right of its place the arriving fryer still is (0 once it's parked). */
+  private rollOff() {
+    const a = this.fryerIn;
+    if (!a) return 0;
+    const u = Math.min(1, Math.max(0, (a.t - ARRIVE.fryerDelay) / ARRIVE.fryerSeconds));
+    return (this.spacing * 2 + 1) * (1 - u) ** 3;
+  }
+
+  /** The same, for a slot: only the arriving fryer's slots move (its baskets ride in on it). */
+  private rollX(slot: number) {
+    return this.fryerIn && this.units.length > 1 && Math.floor(slot / 2) === this.units.length - 1 ? this.rollOff() : 0;
   }
 
   /** Where the next basket hung on this slot's bar will sit (world). */
@@ -452,6 +481,27 @@ export class StageView {
     const dt = Math.min(0.05, Math.max(0, now - this.last));
     this.last = now;
     const ease = 1 - Math.exp(-dt * STAGE.settle);
+    // A fryer being wheeled in: casters rumbling, then it bumps into place.
+    const roll = this.fryerIn;
+    if (roll) {
+      roll.t += dt;
+      if (!roll.rolled && roll.t >= ARRIVE.fryerDelay) {
+        roll.rolled = true;
+        sfx.railSlide(9);
+      }
+      const unit = this.units.length > 1 ? this.units.at(-1) : null;
+      if (unit) unit.position.x = this.rollOff();
+      if (!roll.landed && roll.t >= ARRIVE.fryerDelay + ARRIVE.fryerSeconds * 0.8) {
+        roll.landed = true;
+        perc.kick(1);
+        perc.crash(0.5, 0.05);
+        haptic(30);
+      }
+      if (roll.t >= ARRIVE.fryerDelay + ARRIVE.fryerSeconds) {
+        if (unit) unit.position.x = 0;
+        this.fryerIn = null;
+      }
+    }
     for (const m of this.meshes.values()) m.visible = false;
     this.ravs.begin();
     let frying = 0;
