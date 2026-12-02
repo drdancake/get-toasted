@@ -192,6 +192,9 @@ export class SideView {
   /** The Arch itself, its tricolor band and the cup: real things in the freezer's scene. */
   private archSling = new ArchSling(FREEZER.archSize);
   private archUp = false;
+  /** The basket that tips over the bowl when one's dumped in: seconds into the tip, or -1. */
+  private dumpT = -1;
+  private dumpGhost: THREE.Group | null = null;
   /** The grab: the food comes up big and your finger's on it. */
   private grab!: GrabGame;
   private grabChip!: HTMLElement;
@@ -949,12 +952,12 @@ export class SideView {
         const sc = this.scoop;
         this.scoop = null;
         this.hoverBox?.(null);
-        if (sc.box && Math.hypot(sc.x - sc.x0, sc.y - sc.y0) > FREEZER.aimPx) {
+        if (sc.box && sc.n > 0) {
           if (this.k.scoopToBox(sc.box, sc.n)) {
             sfx.toss();
             haptic(10 + sc.n);
           }
-        } else this.k.say('Press the bowl and pull back: further for more. They go to the box across from your pull');
+        } else this.k.say(this.k.board.some((bx) => bx.mode === 'ready' && bx.prepped) ? 'Drag from the bowl to the box they’re for' : 'Set out a box first');
         return;
       }
       if (this.sling?.id === e.pointerId) {
@@ -1141,7 +1144,7 @@ export class SideView {
     // Salted and tossed: a press on the bowl is a hand going in for some. Pull back for how many; they go to the box across from the pull.
     if (PLATE.scoop && k.bowl.ravs.length && k.bowlReady() && k.bowlAt(x, y) && !k.hands.some((b) => b.ravs.length)) {
       const sp = this.project(x, y);
-      this.scoop = { id, x0: sp.x, y0: sp.y, x: sp.x, y: sp.y, n: 1, box: null };
+      this.scoop = { id, x0: sp.x, y0: sp.y, x: sp.x, y: sp.y, n: 0, box: null };
       haptic(6);
       return;
     }
@@ -1234,6 +1237,7 @@ export class SideView {
       case 'toss':
       case 'dump':
         sfx.toss();
+        this.dumpT = 0;
         break;
       case 'salt':
         this.particles.sprinkle(ev.x, ev.y, 10, SALT);
@@ -1336,6 +1340,29 @@ export class SideView {
         if (to && this.pull.power >= FREEZER.plungerMin) ringAt = this.project(to.x, to.y + 0.9);
       }
     }
+    // A basket dumped into the bowl: it swings in over the rim, tips, the ravs pour out, and it's whisked away.
+    if (this.dumpT >= 0) {
+      if (!this.dumpGhost) {
+        const pivot = new THREE.Group();
+        const m = stageBasketModel(BASKET.width, BASKET.wall, 1.9, STAGE.taper);
+        m.position.set(0, -BASKET.wall / 2, 0);
+        pivot.add(m);
+        this.dumpGhost = pivot;
+        this.scene.add(pivot);
+      }
+      this.dumpT += dt;
+      const f = this.dumpT / PASS.dumpSeconds;
+      const gh = this.dumpGhost;
+      gh.visible = f < 1 && k.scene === 'pass';
+      const tip = Math.min(1, f / 0.3);
+      const away = Math.max(0, (f - 0.7) / 0.3);
+      const e = tip * tip * (3 - 2 * tip);
+      // (Mouth toward the bowl's middle, a little jiggle while they pour.)
+      // (It comes in from the fryer's side, so it's on the screen: the bowl sits at the left edge.)
+      gh.rotation.z = e * 2.25 + (f > 0.3 && f < 0.7 ? Math.sin(this.dumpT * 38) * 0.06 : 0);
+      gh.position.set(k.bowl.x + k.bowl.w * 0.75 - e * k.bowl.w * 0.25 + away * 2.4, k.bowl.y + 3.3 + (1 - e) * 0.8 + away * 1.6, 0.6);
+      if (f >= 1) this.dumpT = -1;
+    } else if (this.dumpGhost?.visible) this.dumpGhost.visible = false;
     // The grab: the big food, the grip's number, the cold air.
     this.grab.update(dt);
     const inFreezer = k.scene === 'freezer' && k.phase === 'playing' && !k.freezerLeaving;
@@ -1522,7 +1549,7 @@ export class SideView {
     let passAt: { x: number; y: number; word: string } | null = null;
     if (k.scene === 'pass' && k.phase === 'playing' && k.bowl.ravs.length && !k.hands.some((b) => b.ravs.length) && k.bowlReady() && PLATE.scoop && !this.scoop && !document.body.classList.contains('box-focusing')) {
       const sp = this.project(k.bowl.x, k.bowl.top + 1.0);
-      passAt = { x: sp.x, y: sp.y, word: 'PRESS · PULL BACK' };
+      passAt = { x: sp.x, y: sp.y, word: 'DRAG TO THE BOX' };
     } else if (k.scene === 'pass' && k.phase === 'playing' && k.bowl.ravs.length && !k.hands.some((b) => b.ravs.length) && !k.bowlReady() && !document.body.classList.contains('box-focusing')) {
       if (!k.bowl.ravs.some((r) => r.salted) && k.saltCount < 1) {
         const sp = this.project(k.shaker.x, k.shaker.y + 1.5);
@@ -1546,44 +1573,50 @@ export class SideView {
       const dx = sco.x - sco.x0;
       const dy = sco.y - sco.y0;
       const dist = Math.hypot(dx, dy);
-      const up = Math.min(k.bowl.ravs.length, this.pullCount(dist - FREEZER.pullSticky));
-      const down = Math.min(k.bowl.ravs.length, this.pullCount(dist + FREEZER.pullSticky));
-      const n = up > sco.n ? up : down < sco.n ? down : Math.min(sco.n, k.bowl.ravs.length);
-      // The box across from the pull: the one whose direction from the bowl is closest to straight opposite.
+      // The finger goes where the food goes: drag from the bowl to a box (or at it), and that box gets what it still needs.
+      // (Dan, 2026-12-02: "Launching from the bowl to the box didn't make sense and I didn't like it".)
       let best: Box | null = null;
-      let bestDot = -2;
+      let bestScore = -Infinity;
       let target = { x: sco.x0, y: sco.y0 };
-      if (dist > FREEZER.aimPx) {
-        for (const bx of k.board) {
-          if (bx.mode !== 'ready' || !bx.prepped) continue;
-          const r = this.boxRect?.(bx.id);
-          if (!r) continue;
-          const bxX = r.left + r.width / 2 - sco.x0;
-          const bxY = r.top + r.height / 2 - sco.y0;
-          const dot = (-dx * bxX - dy * bxY) / (dist * (Math.hypot(bxX, bxY) || 1));
-          if (dot > bestDot) {
-            bestDot = dot;
-            best = bx;
-            target = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-          }
+      const open = k.board.filter((bx) => bx.mode === 'ready' && bx.prepped && k.boxNeed(bx) > 0);
+      for (const bx of open) {
+        const r = this.boxRect?.(bx.id);
+        if (!r) continue;
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const over = sco.x > r.left - 24 && sco.x < r.right + 24 && sco.y > r.top - 24 && sco.y < r.bottom + 24;
+        const bxX = cx - sco.x0;
+        const bxY = cy - sco.y0;
+        const toward = dist > FREEZER.aimPx ? (dx * bxX + dy * bxY) / (dist * (Math.hypot(bxX, bxY) || 1)) : -1;
+        const score = over ? 2 : toward > 0.75 ? toward : -1;
+        if (score > bestScore && score > 0) {
+          bestScore = score;
+          best = bx;
+          target = { x: cx, y: cy };
         }
-        if (bestDot < 0.35) best = null;
       }
+      // (Not dragging anywhere, and there's only one box waiting: that's the one.)
+      if (!best && dist <= FREEZER.aimPx && open.length === 1 && open[0]) {
+        best = open[0];
+        const r = this.boxRect?.(best.id);
+        if (r) target = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }
+      const n = best ? Math.min(k.bowl.ravs.length, k.boxNeed(best)) : 0;
       if (best !== sco.box) {
         sco.box = best;
         this.hoverBox?.(best);
       }
       if (n !== sco.n) {
         sco.n = n;
-        sfx.catch(n);
-        haptic(best && n === k.boxNeed(best) ? 14 : 4);
+        if (n) sfx.catch(n);
+        haptic(n ? 12 : 4);
       }
       const want = best ? k.boxNeed(best) : 0;
-      const text = String(sco.n);
+      const text = sco.n ? String(sco.n) : '→ BOX';
       if (this.scoopTag.textContent !== text) this.scoopTag.textContent = text;
       const cls = `count-tag hand ${want && sco.n === want ? 'hit' : want && sco.n > want ? 'over' : ''}`;
       if (this.scoopTag.className !== cls) this.scoopTag.className = cls;
-      this.scoopTag.style.transform = `translate(-50%, -50%) translate(${Math.max(46, Math.min(window.innerWidth - 46, sco.x + (sco.x > window.innerWidth / 2 ? -74 : 74)))}px, ${sco.y - 30}px)`;
+      this.scoopTag.style.transform = `translate(-50%, -50%) translate(${Math.max(56, Math.min(window.innerWidth - 56, sco.x))}px, ${sco.y - 64}px)`;
       // A line of dots from the bowl to that box.
       this.aimDots.forEach((d, i) => {
         d.hidden = !best;
