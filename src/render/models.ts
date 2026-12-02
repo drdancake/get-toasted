@@ -751,7 +751,56 @@ export function bowlRim(r: number, y: number, mat: THREE.Material) {
   return rim;
 }
 
-export const BOWL_STEEL = new THREE.MeshStandardMaterial({ color: '#d9dee3', metalness: 0.8, roughness: 0.18, side: THREE.DoubleSide });
+/**
+ * What polished steel in this kitchen has to reflect: a painted room, wrapped all the way round. The
+ * ceiling with its strip lights (the bright bars are what make chrome read as chrome), the brick wall
+ * with the flag stripe, the fryers' steel, the wood floor. Nothing is ever shown of it directly.
+ */
+function kitchenReflection() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d');
+  if (g) {
+    const sky = g.createLinearGradient(0, 0, 0, 256);
+    sky.addColorStop(0, '#fffaf0');
+    sky.addColorStop(0.3, '#f3e7d2');
+    sky.addColorStop(0.36, '#c9552e');
+    sky.addColorStop(0.52, '#a8381f');
+    sky.addColorStop(0.56, '#8d949a');
+    sky.addColorStop(0.66, '#5d646a');
+    sky.addColorStop(0.7, '#d9a45f');
+    sky.addColorStop(1, '#6b4a26');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 512, 256);
+    // Strip lights across the ceiling, and a window's worth of daylight off to one side.
+    g.fillStyle = '#ffffff';
+    for (const x of [30, 150, 270, 390]) g.fillRect(x, 26, 84, 12);
+    for (const x of [90, 330]) g.fillRect(x, 58, 60, 8);
+    g.fillStyle = '#f4fbff';
+    g.fillRect(440, 84, 56, 44);
+    // The flag stripe on the wall, all the way round.
+    g.fillStyle = '#1f9d55';
+    g.fillRect(0, 110, 512, 4);
+    g.fillStyle = '#fffdf6';
+    g.fillRect(0, 114, 512, 4);
+    g.fillStyle = '#d7282f';
+    g.fillRect(0, 118, 512, 4);
+    // Steel catching the light along the fryers' edge.
+    g.fillStyle = '#eef2f4';
+    g.fillRect(0, 144, 512, 3);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.mapping = THREE.EquirectangularReflectionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/**
+ * The salt bowl: mirror-polished stainless, like a kitchen's mixing bowls (Dan, 2026-12-02: "make the salt
+ * bowl chrome"). Fully metal and nearly smooth, with the room above to reflect.
+ */
+export const BOWL_STEEL = new THREE.MeshStandardMaterial({ color: '#f1f4f6', metalness: 1, roughness: 0.07, envMap: kitchenReflection(), envMapIntensity: 1.25, side: THREE.DoubleSide });
 
 /** The salt bowl on the bench: a big round steel mixing bowl. */
 export function bowlModel() {
