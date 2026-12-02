@@ -6,7 +6,8 @@ export const BOX_FOCUS = {
   // (Off again, Dan 2026-12-02: with nothing to do the screen felt like it was missing something. They tumble in as a pile; see sweepSet.)
   autoArrange: false,
   /** Arranging is a sweep: drag your finger through the pile and each rav it touches hops into its place in the house layout. */
-  sweepSet: true,
+  // (Off, Dan 2026-12-02: "felt like my taps were disconnected from the ravs. Wasn't the right solution." Back to dragging each one out of the pile.)
+  sweepSet: false,
   /** A filled box doesn't pull you into the close-up: you're back at the fryers, and you tap the box when you're ready to dress it. */
   autoOpen: false,
   /** Box floor size (world units) by box size; a rav is about 0.44 across, a gooey 0.7. */

@@ -183,6 +183,11 @@ export class SideView {
   /** A handful being gathered and aimed: which bin, how many, since when, and where the finger is. */
   private sling: { bin: number; id: number; n: number; next: number; x0: number; y0: number; x: number; y: number } | null = null;
   private handTag!: HTMLElement;
+  /** The shooter lane: which bin's ravs are in it and how many; and the plunger being pulled. */
+  private lane = { bin: -1, n: 0 };
+  private pull: { id: number; y0: number; power: number; target: number } | null = null;
+  private plungerEl!: HTMLElement;
+  private laneShown = -1;
   private aimDots: HTMLElement[] = [];
   /** A new flavor's bin, waiting to drop into the freezer (or dropping): which, how long it's been falling, and how far up it's drawn. */
   private binDrop: { i: number; t: number; off: number; landed: boolean } | null = null;
@@ -367,6 +372,57 @@ export class SideView {
     this.freezerBar = el('div', 'scene-bar', this.dom);
     el('div', 'scene-hint', this.freezerBar).textContent = k.stage ? 'Grab a basket. Tap a bag. Catch. Lower it into the oil, or let go and it hangs back up.' : 'Grab a basket off its bar. Tap a bag. Catch. Let go and it hangs back up.';
     this.needBar = el('div', 'need-bar', this.dom);
+    this.plungerEl = el('div', 'plunger', this.dom);
+    this.plungerEl.innerHTML = '<div class="chute"></div><div class="rod"><b></b></div><i>PULL</i>';
+    this.plungerEl.hidden = true;
+    this.plungerEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!this.lane.n) return this.k.say('Tap a bin to load the lane first');
+      // Every basket that's free comes out: they're the lanes you can hit.
+      for (let s = 0; s < this.k.slots.length; s++) if (!this.k.hands.some((b) => b.home === s)) this.k.takeFromBar(s, 0, 0);
+      if (!this.k.hands.length) return this.k.say('No basket free');
+      this.pull = { id: e.pointerId, y0: e.clientY, power: 0, target: 0 };
+      try {
+        this.plungerEl.setPointerCapture(e.pointerId);
+      } catch {
+        /* synthetic pointer */
+      }
+      haptic(6);
+    });
+    this.plungerEl.addEventListener('pointermove', (e) => {
+      const pl = this.pull;
+      if (!pl || pl.id !== e.pointerId) return;
+      pl.power = Math.max(0, Math.min(1, (e.clientY - pl.y0) / FREEZER.plungerPull));
+      const lanes = [...this.k.hands].sort((a, b) => a.x - b.x);
+      const t = Math.min(lanes.length - 1, Math.floor(pl.power * lanes.length));
+      if (t !== pl.target) {
+        pl.target = t;
+        sfx.catch(2 + t * 3);
+        haptic(5);
+      }
+    });
+    const fire = (e: PointerEvent) => {
+      const pl = this.pull;
+      if (!pl || pl.id !== e.pointerId) return;
+      this.pull = null;
+      if (pl.power < FREEZER.plungerMin) return;
+      const k = this.k;
+      const lanes = [...k.hands].sort((a, b) => a.x - b.x);
+      const to = lanes[Math.min(lanes.length - 1, pl.target)];
+      if (!to) return;
+      k.activeHand = to;
+      const r = this.plungerEl.getBoundingClientRect();
+      const from = this.worldAt((r.left + r.width / 2) / window.innerWidth, r.top / window.innerHeight);
+      if (k.tossHandful(this.lane.bin, this.lane.n, { x: to.x, y: to.y + 0.72 }, from)) {
+        sfx.launch();
+        sfx.toss();
+        haptic(18);
+      }
+      this.lane = { bin: -1, n: 0 };
+    };
+    this.plungerEl.addEventListener('pointerup', fire);
+    this.plungerEl.addEventListener('pointercancel', fire);
     this.handTag = el('div', 'count-tag hand', this.dom);
     this.handTag.hidden = true;
     for (let i = 0; i < 9; i++) {
@@ -640,6 +696,21 @@ export class SideView {
               k.release(nb, 0, 0);
               k.activeHand = nb;
             }
+          }
+          // The plunger: a tap drops one into the shooter lane; held, they keep coming. One food at a time.
+          if (FREEZER.plunger) {
+            if (this.lane.n && this.lane.bin !== best) {
+              k.say('Launch what’s in the lane first');
+              return;
+            }
+            if (this.lane.n >= FREEZER.handMax) return;
+            this.lane = { bin: best, n: this.lane.n + 1 };
+            this.stream = { bin: best, id: e.pointerId, next: performance.now() + FREEZER.streamAfter * 1000 };
+            this.bagSquash[best] = 1;
+            this.binOpenUntil[best] = performance.now() + FREEZER.binLidSeconds * 1000;
+            sfx.catch(this.lane.n);
+            haptic(5);
+            return;
           }
           // The toss: this press is a hand going into the bin. Nothing flies until you let go.
           if (FREEZER.sling) {
@@ -1057,12 +1128,49 @@ export class SideView {
     // A bin held down keeps firing, an eighth note apart: let go on the number.
     if (this.stream) {
       if (k.scene !== 'freezer' || k.phase !== 'playing') this.stream = null;
-      else if (performance.now() >= this.stream.next) {
+      else if (performance.now() >= this.stream.next && FREEZER.plunger) {
+        this.stream.next += FREEZER.streamEvery * 1000;
+        if (this.lane.bin === this.stream.bin && this.lane.n < FREEZER.handMax) {
+          this.lane.n++;
+          this.bagSquash[this.stream.bin] = 1;
+          this.binOpenUntil[this.stream.bin] = performance.now() + FREEZER.binLidSeconds * 1000;
+          sfx.catch(this.lane.n);
+        }
+      } else if (performance.now() >= this.stream.next) {
         this.stream.next += FREEZER.streamEvery * 1000;
         if (k.tapBag(this.stream.bin)) {
           this.bagSquash[this.stream.bin] = 1;
           this.binOpenUntil[this.stream.bin] = performance.now() + FREEZER.binLidSeconds * 1000;
         }
+      }
+    }
+    // The plunger and its lane.
+    const plOn = FREEZER.plunger && k.scene === 'freezer' && !k.freezerLeaving && k.phase === 'playing';
+    if (this.plungerEl.hidden === plOn) this.plungerEl.hidden = !plOn;
+    if (!plOn && (this.lane.n || this.pull)) {
+      this.lane = { bin: -1, n: 0 };
+      this.pull = null;
+    }
+    let ringAt: { x: number; y: number } | null = null;
+    if (plOn) {
+      if (this.laneShown !== this.lane.n) {
+        this.laneShown = this.lane.n;
+        const chute = this.plungerEl.firstElementChild;
+        const tint = FLAVORS[SHIFT_FLAVORS[this.lane.bin] ?? 'beef'].tint;
+        if (chute) chute.innerHTML = Array.from({ length: this.lane.n }, () => `<s style="background:${tint}"></s>`).join('');
+        const want = this.lane.n ? k.handTarget(this.lane.bin) : 0;
+        this.plungerEl.dataset.n = this.lane.n ? String(this.lane.n) : '';
+        this.plungerEl.classList.toggle('hit', !!want && this.lane.n === want);
+        this.plungerEl.classList.toggle('over', !!want && this.lane.n > want);
+        this.plungerEl.classList.toggle('loaded', this.lane.n > 0);
+      }
+      const power = this.pull?.power ?? 0;
+      this.plungerEl.style.setProperty('--pull', `${power * FREEZER.plungerPull}px`);
+      this.plungerEl.classList.toggle('pulling', !!this.pull);
+      if (this.pull) {
+        const lanes = [...k.hands].sort((a, b) => a.x - b.x);
+        const to = lanes[Math.min(lanes.length - 1, this.pull.target)];
+        if (to && this.pull.power >= FREEZER.plungerMin) ringAt = this.project(to.x, to.y + 0.9);
       }
     }
     // The handful: it grows while you hold, and once you drag an arc shows where it'll land.
@@ -1108,6 +1216,13 @@ export class SideView {
     for (let i = dots; i < this.aimDots.length; i++) {
       const d = this.aimDots[i];
       if (d && !d.hidden) d.hidden = true;
+    }
+    // (The plunger's skill shot: a ring on the basket this much pull will hit.)
+    const ring = this.aimDots[this.aimDots.length - 1];
+    if (ringAt && ring) {
+      ring.hidden = false;
+      ring.className = 'aim-dot end on';
+      ring.style.transform = `translate(-50%, -50%) translate(${ringAt.x}px, ${ringAt.y}px)`;
     }
     // The count, over the basket you're loading: big, gold on the number, red past it.
     const loading = k.scene === 'freezer' && !k.freezerLeaving ? k.loading : null;

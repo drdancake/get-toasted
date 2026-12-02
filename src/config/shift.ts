@@ -36,6 +36,16 @@ export const STATION = {
 
 export const FREEZER = {
   /**
+   * The plunger (Dan, 2026-12-02: "the ravs are the pinballs"). Tap a bin and a rav drops into the
+   * shooter lane (hold and they keep coming); the lane's count goes gold on the order's number.
+   * Pull the plunger back and let go: how far you pull picks the basket, left to right, and the
+   * whole lane flies there. This replaces the hand toss (`sling`) while it's on.
+   */
+  plunger: true,
+  /** How far the plunger pulls (px), and the least pull that counts as a launch (0..1). */
+  plungerPull: 96,
+  plungerMin: 0.1,
+  /**
    * The toss (Dan's catapult idea, 2026-12-02, done with the hand instead of a machine): press a
    * bin and you're grabbing a handful, one more every beat-and-a-half... let go when you've got the
    * number. Drag before you let go and you're aiming: an arc shows where they'll land, and they go
