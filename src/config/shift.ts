@@ -228,7 +228,13 @@ export const PASS = {
   veil: 0.55,
   /** The basket comes in with its pour corner this far right of the bowl's rim: a short drag left and it pours. */
   // (Was 0.6: the basket arrived beside the bowl and needed a second drag to pour, which nobody could know. Wella: "I dragged the basket to the bowl but nothing happened." It arrives already over the bowl and pours.)
-  spoutLead: -0.5,
+  spoutLead: 0.6,
+  /**
+   * A basket taken to the bowl empties straight into it: every rav lands in the bowl, none can be flung past it.
+   * (2026-12-02: the pour-on-arrival of the build before threw cooked ravs on the floor as the basket swung in.
+   * "They're flying out and they don't know why." Nothing a player hasn't chosen to risk should cost them food.)
+   */
+  dumpInBowl: true,
   /** How high above the bowl rim the basket comes in. */
   basketAbove: 0.9,
   /** A down-stroke at least this long, then back up, is one shake of salt. */
@@ -377,7 +383,8 @@ export const PLATE = {
   /** Pulled within this much of the golden window's start (0..1 of the window) is "on the gold": the bonus the wall timer's beep used to give. */
   onTimeFrac: 0.4,
   /** The bowl and boxes only shed ravs over the rim when moving faster than this (a hard toss). */
-  spillSpeed: 3,
+  // (Was 3. The bowl now says SHAKE THE BOWL to someone who's never done it: a keen shake mustn't cost them the batch.)
+  spillSpeed: 7,
   /** Boxes the metal table shows at once. */
   tableMax: 4,
   /** Pouring into a box: tipped past this (0..1) ravs start coming out, up to this many a second. */

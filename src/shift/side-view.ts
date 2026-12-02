@@ -878,6 +878,11 @@ export class SideView {
             if (nb) k.activeHand = nb;
           }
         }
+        // No basket to catch them (they're all in the oil, or full of something cooked): say so, and keep the ravs.
+        if (!k.hands.length) {
+          k.say('No free basket: drop one in a fryer or wait for one to come back');
+          return;
+        }
         if (k.tossHandful(s.bin, s.n, aim)) {
           sfx.toss();
           haptic(10 + s.n);
