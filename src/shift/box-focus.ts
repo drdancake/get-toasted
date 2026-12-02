@@ -299,7 +299,7 @@ export class BoxFocus {
     this.phase = null;
     this.resize();
     const left = this.queue.length;
-    this.hint.textContent = (s.gooey ? 'Set them · dust · flip · dust · pull the lid down' : 'Set them · one pinch of parm, one of parsley, sweep it over · pull the lid down') + (left ? ` · ${left} more on the line` : '');
+    this.hint.textContent = (s.gooey ? 'Dust · flip · dust · pull the lid down' : 'One pinch of parm, one of parsley, sweep it over · pull the lid down') + (left ? ` · ${left} more on the line` : '');
   }
 
   /** The box in front of you went out: slide the next one in, or that's the lot. */
@@ -389,9 +389,14 @@ export class BoxFocus {
       const at = plate?.cells[r.id];
       const cell = at ? s.cells.findIndex((c) => c.c === at[0] && c.r === at[1] && !c.taken) : -1;
       const c = s.cells[cell];
+      // New ravs drop straight into the house layout: their flavor's cells first, then any house cell, then anywhere free.
+      const line = s.lines.indexOf(r.flavor);
+      const auto = !c && B.autoArrange ? (s.cells.find((x) => !x.taken && x.house === line) ?? s.cells.find((x) => !x.taken && x.house >= 0) ?? s.cells.find((x) => !x.taken)) : undefined;
       const p: Placed = c
         ? { r, slot: s, x: c.x, z: c.z, y: 0.1, vy: 0, yaw: 0, cell, delay: 0, side: plate?.sides[r.id] ?? 0, flip: 0, chip }
-        : {
+        : auto
+          ? { r, slot: s, x: auto.x, z: auto.z, y: 2.2 + Math.random() * 1.2, vy: 0, yaw: 0, cell: s.cells.indexOf(auto), delay: fresh++ * (B.dumpTime / Math.max(4, s.box.ravs.length)), side: 0, flip: 0, chip }
+          : {
             r,
             slot: s,
             x: s.ox + (Math.random() - 0.5) * s.w * 0.4,
@@ -406,6 +411,7 @@ export class BoxFocus {
             chip,
           };
       if (c) c.taken = p;
+      else if (auto) auto.taken = p;
       this.placed.push(p);
       const g = plate?.garnish[r.id];
       if (g) this.garnish.set(r.id, { ...g });
@@ -859,6 +865,11 @@ export class BoxFocus {
       this.flakes.setMatrixAt(i, this.mat);
     }
     this.flakes.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Get the shaders built before the first time it's shown, so opening it doesn't hitch. */
+  prewarm(r: THREE.WebGLRenderer) {
+    void r.compileAsync?.(this.scene, this.camera);
   }
 
   /** One frame of this view (the main loop calls it). */

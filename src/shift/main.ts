@@ -1,3 +1,4 @@
+import { BOX_FOCUS } from '../config/box-focus';
 import { LEVELS } from '../config/levels';
 import * as THREE from 'three';
 import { haptic, rawPerc, setQuantize, sfx, unlockAudio } from '../ui/feel';
@@ -383,6 +384,7 @@ const TURN_TOP = 0.26;
 let expoRoot: HTMLElement | null = null;
 let beepDue = false;
 let slotsLaid = -1;
+let warmed = false;
 let pulseAt = 0;
 /** What each fryer slot's basket was doing last frame, and when its warning next beeps. */
 const cookWas: string[] = [];
@@ -486,6 +488,12 @@ function frame(t: number) {
   if (grooving) groove.update(dt, k.time);
   hud.groove(grooving || k.phase === 'paused' ? groove.level : 0, groove.silent);
   for (const ev of k.events) {
+    // The close-up views get built under the count-in, not the first time they're opened.
+    if (ev.type === 'shiftStart' && !warmed) {
+      warmed = true;
+      ladle.prewarm(renderer);
+      boxFocus.prewarm(renderer);
+    }
     if (pulse.running) {
       // A new shift: the beat starts over, a notch faster, with a bar of count-in.
       if (ev.type === 'shiftStart') pulse.start(ev.shift);
@@ -560,7 +568,8 @@ function frame(t: number) {
         if (k.scene !== 'pass' || boxFocus.isOpen() || !k.passDone()) return;
         const full = k.board.find((b) => b.mode === 'ready' && b.ravs.length && b.ravs.length >= (k.itemFor(b)?.item.size ?? 1));
         const first = box && box.mode === 'ready' ? box : full;
-        if (first) boxFocus.openFor(first);
+        // (It used to pull you straight into the close-up. Now you're back at the fryers, and the box waits until you tap it.)
+        if (first && BOX_FOCUS.autoOpen) boxFocus.openFor(first);
         else k.leavePass();
       }, 650);
     }

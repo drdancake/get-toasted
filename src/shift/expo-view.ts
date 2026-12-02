@@ -549,7 +549,7 @@ export class ExpoView {
           const needs = short.map((x) => `${x.n} ${FLAVORS[x.l.flavor].short}`).join(' + ');
           if (issues.length && !b.ravs.length) el('div', 'xbox-status', node).textContent = issues.join(' · ');
           else if (needs) el('div', 'xbox-status need', node).textContent = `needs ${needs}`;
-          else el('div', 'xbox-status ready', node).textContent = `${b.ravs.length}/${ref.i.size} in · tap to finish`;
+          else el('div', 'xbox-status ready go', node).textContent = 'TAP TO DRESS';
         }
         // All set: a little PREPPED! pops off it.
         if (!issues.length && !this.wasReady.has(b.id)) {
