@@ -1603,3 +1603,25 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .aim-dot.on { background: #ffd23f; box-shadow: 0 0 10px #ffd23f, 0 2px 0 #2a1d12; }
 .aim-dot.end { width: 46px; height: 46px; background: none; border: 5px solid #fff3e0; box-shadow: 0 0 12px #fff; }
 .aim-dot.end.on { border-color: #ffd23f; box-shadow: 0 0 18px #ffd23f, inset 0 0 12px #ffd23f88; }
+
+/* ---- The plunger: a pinball shooter lane at the edge of the freezer ---- */
+.plunger { position: absolute; right: 8px; bottom: 15%; z-index: 11; width: 58px; height: 250px; pointer-events: auto !important; touch-action: none; --pull: 0px; }
+.plunger[hidden] { display: none; }
+.plunger .chute { position: absolute; left: 6px; right: 6px; top: 0; height: 150px; border-radius: 14px 14px 4px 4px; background: linear-gradient(90deg, #15100dcc, #3a2c24cc 45%, #15100dcc); border: 3px solid #fff3e0;
+  box-shadow: 0 0 12px #4fc3ff88, inset 0 0 10px #000; display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; padding: 5px 0; overflow: hidden; }
+.plunger .chute s { flex: 0 0 9px; width: 28px; border-radius: 3px; box-shadow: inset 0 2px 0 #ffffff66, 0 1px 0 #000; }
+.plunger .rod { position: absolute; left: 50%; top: 150px; width: 12px; margin-left: -6px; height: calc(34px + var(--pull)); background: repeating-linear-gradient(#c9d0d4 0 4px, #6d767b 4px 8px); border: 2px solid #2a1d12; }
+.plunger .rod b { position: absolute; left: 50%; bottom: -34px; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ff8a84, #d7282f 60%, #7a0f14); border: 3px solid #2a1d12;
+  box-shadow: 0 0 0 3px #fff3e0, 0 5px 0 #2a1d12; }
+.plunger i { position: absolute; left: 0; right: 0; top: -22px; text-align: center; font-style: normal; font-weight: 900; font-size: 11px; letter-spacing: 1px; color: #fff3e0; text-shadow: 0 2px 0 #2a1d12; opacity: 0; }
+.plunger.loaded i { opacity: 1; animation: arrow-bob 0.48s ease-in-out infinite alternate; }
+.plunger.loaded .rod b { animation: knob-call 0.5s ease-in-out infinite alternate; }
+.plunger.pulling .rod b { animation: none; box-shadow: 0 0 0 3px #ffd23f, 0 0 22px 6px #ffd23f, 0 5px 0 #2a1d12; }
+.plunger.pulling i { opacity: 0; }
+.plunger::after { content: attr(data-n); position: absolute; left: 50%; top: -58px; transform: translateX(-50%); min-width: 44px; padding: 2px 10px; border-radius: 999px; text-align: center; font-weight: 900; font-size: 28px; color: #fff3e0;
+  background: #1a110dee; border: 3px solid #4fc3ff; box-shadow: 0 0 14px #4fc3ff; }
+.plunger:not(.loaded)::after { display: none; }
+.plunger.hit::after { color: #2a1d12; background: #ffd23f; border-color: #fff3a8; box-shadow: 0 0 26px 6px #ffd23f; }
+.plunger.over::after { background: #d7282f; border-color: #ff8a84; box-shadow: 0 0 18px #ff3b30; }
+.plunger.hit .chute { box-shadow: 0 0 18px 4px #ffd23f, inset 0 0 10px #000; border-color: #ffd23f; }
+@keyframes knob-call { from { box-shadow: 0 0 0 3px #fff3e0, 0 5px 0 #2a1d12; } to { box-shadow: 0 0 0 3px #ffd23f, 0 0 20px 6px #ffd23f, 0 5px 0 #2a1d12; } }

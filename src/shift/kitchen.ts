@@ -1313,7 +1313,7 @@ export class Kitchen {
    * A handful out of a bin, thrown: n ravs up and over to land at (tx, ty), or at the basket
    * you're loading when there's no aim. They scatter more the more there are, and by what they are.
    */
-  tossHandful(i: number, n: number, aim: { x: number; y: number } | null) {
+  tossHandful(i: number, n: number, aim: { x: number; y: number } | null, from?: { x: number; y: number }) {
     const g = this.freezerGeo;
     if (!g || this.leaving !== null || i >= this.levelDef.flavors) return 0;
     const to = aim ?? (this.loading ? { x: this.loading.x, y: this.loading.y + BASKET.wall * 0.9 } : null);
@@ -1323,9 +1323,10 @@ export class Kitchen {
       const r = this.takeFromBag(i);
       if (!r) break;
       const fl = FREEZER.flight[r.flavor] ?? { scatter: 1, power: 1 };
-      r.x = (g.bagX[i] ?? 0) + rand(-0.2, 0.2);
-      r.y = (g.bagYs?.[i] ?? g.bagY) + 0.8;
-      r.vy = Math.sqrt(2 * 22 * Math.max(1, (g.topY - g.bagY) * STAGE.hopTo)) * rand(0.95, 1.03) * fl.power;
+      r.x = (from?.x ?? g.bagX[i] ?? 0) + rand(-0.2, 0.2);
+      r.y = from?.y ?? (g.bagYs?.[i] ?? g.bagY) + 0.8;
+      // (Out of the shooter lane they go one after another, a hair apart: each a little higher than the last.)
+      r.vy = Math.sqrt(2 * 22 * Math.max(1, (g.topY - (from?.y ?? g.bagY)) * STAGE.hopTo)) * rand(0.95, 1.03) * fl.power * (from ? 1 + j * 0.012 : 1);
       r.vx = (0 - r.x) * FREEZER.hopToCenter;
       if (to) {
         const g22 = -WORLD.gravity;
