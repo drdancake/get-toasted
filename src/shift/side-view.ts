@@ -1228,7 +1228,7 @@ export class SideView {
       let n = 1;
       while (left >= 0 && n < FREEZER.handMax) {
         n++;
-        left -= n === want ? FREEZER.pullAtTarget : FREEZER.pullPerRav;
+        left -= Math.max(FREEZER.pullMin, FREEZER.pullFirst * FREEZER.pullDecay ** (n - 2)) * (n === want ? FREEZER.pullTargetWide : 1);
       }
       if (n !== hold.n) {
         hold.n = n;
