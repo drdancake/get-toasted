@@ -5,7 +5,7 @@ import { SHIFT } from '../config/shifts';
 import { BEST_SCORE_KEY, FRYERS, SCORING, SLOTS_PER_FRYER } from '../config/game';
 import { MENU, PRESENTATION, RAV_PRICE, REPUTATION, TIPS } from '../config/money';
 import { INITIALS, NAMES } from '../config/names';
-import { EXPO, FREEZER, PLATE, SAUCE, SHIFT_TICKETS, STATION, TIMER_BEEP_EVERY, TIMER_CHANNELS, STAGE } from '../config/shift';
+import { EXPO, FREEZER, PASS, PLATE, SAUCE, SHIFT_TICKETS, STATION, TIMER_BEEP_EVERY, TIMER_CHANNELS, STAGE } from '../config/shift';
 import { BASKET, BOX, WORLD } from '../config/toss';
 import { isFailure, landmarks, qualityAt } from '../game/doneness';
 import type { Quality } from '../game/types';
@@ -1205,6 +1205,22 @@ export class Kitchen {
     const greasy = drained < STATION.drainSeconds && b.ravs.some((r) => r.cooked > 0);
     for (const r of b.ravs) if (greasy) r.greasy = true;
     if (greasy) this.events.push({ type: 'greasy' });
+    if (PASS.dumpInBowl) {
+      // Straight into the bowl, every one of them; the basket goes back on its bar.
+      const n = this.bowl.ravs.length;
+      b.ravs.forEach((r, i) => {
+        const j = n + i;
+        r.state = 'in';
+        r.lx = ((j % 4) - 1.5) * this.bowl.w * 0.17 + (Math.random() - 0.5) * 0.08;
+        r.ly = 0.3 + Math.floor(j / 4) * 0.2;
+        r.lvx = r.lvy = 0;
+        this.bowl.ravs.push(r);
+      });
+      b.ravs = [];
+      this.hang(b);
+      this.enterPass(null);
+      return true;
+    }
     this.enterPass(b);
     return true;
   }

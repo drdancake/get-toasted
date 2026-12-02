@@ -63,7 +63,14 @@ export const COOK_BARS: Record<FlavorId, number> = { cheese: 12, buffalo: 13, go
 /** Seconds in a bar at the pulse's starting tempo (the kitchen cooks faster as the tempo climbs). */
 export const BAR_SECONDS = 240 / 124;
 
-const def = (d: Omit<FlavorDef, 'cook'>): FlavorDef => ({ ...d, cook: COOK_BARS[d.id] * BAR_SECONDS });
+/**
+ * How long a basket stays golden, and how long after that before it's ruined, against the numbers below
+ * (Dan and Wella, 2026-12-02: "impossible to start raviolis while packaging... the raviolis cook too fast").
+ * You're away from the fryer while you salt, box and dress; the window has to outlast that.
+ */
+export const WINDOW_SLACK = 2.2;
+
+const def = (d: Omit<FlavorDef, 'cook'>): FlavorDef => ({ ...d, cook: COOK_BARS[d.id] * BAR_SECONDS, window: d.window * WINDOW_SLACK, okAfter: d.okAfter * WINDOW_SLACK });
 
 export const FLAVORS: Record<FlavorId, FlavorDef> = {
   beef: def({
