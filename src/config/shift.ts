@@ -59,6 +59,15 @@ export const FREEZER = {
    * and the band stretches; they'll fly the opposite way, this many times as far sideways as you pulled.
    */
   slingGain: 2.4,
+  /**
+   * How many you grab is how far you pull, not how long you hold (Dan, 2026-12-02: aiming it AND timing
+   * it was "very stressful... adjust the amount by modulating how far back you pull, rather than the
+   * timing"). The first rav is yours at the press; past `pullStart` px each `pullPerRav` px adds one,
+   * and the number the order wants is a wider notch (`pullAtTarget` px) so it's easy to stop on.
+   */
+  pullStart: 18,
+  pullPerRav: 12,
+  pullAtTarget: 30,
   /** How tall (and wide) the Arch stands, in world units, and how far up the bin it's planted. */
   archSize: 3.7,
   archUp: 0.7,
