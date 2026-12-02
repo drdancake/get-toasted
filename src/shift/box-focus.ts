@@ -115,6 +115,7 @@ export class BoxFocus {
   private openedAt = 0;
   private grip:
     | { kind: 'rav'; p: Placed; x0: number; y0: number; moved: boolean }
+    | { kind: 'sweep' }
     | { kind: 'shaker'; i: number; last: THREE.Vector3; dir: number; turn: number }
     | { kind: 'pinch'; i: number; left: number; over: boolean; last: THREE.Vector3 | null }
     | { kind: 'lid'; s: Slot; y0: number }
@@ -463,6 +464,25 @@ export class BoxFocus {
     this.camera.updateProjectionMatrix();
   }
 
+  /** A loose rav hops into its place: its flavor's cells in the house layout first, then any house cell, then any free one. */
+  private setHome(pl: Placed) {
+    const s = pl.slot;
+    const line = s.lines.indexOf(pl.r.flavor);
+    const c = s.cells.find((x) => !x.taken && x.house === line) ?? s.cells.find((x) => !x.taken && x.house >= 0) ?? s.cells.find((x) => !x.taken);
+    if (!c) return false;
+    c.taken = pl;
+    pl.cell = s.cells.indexOf(c);
+    pl.x = c.x;
+    pl.z = c.z;
+    pl.y = 0.55;
+    pl.vy = 0;
+    pl.yaw = 0;
+    this.syncFlakes(pl);
+    sfx.catch(2 + s.cells.filter((x) => x.taken).length);
+    haptic(6);
+    return true;
+  }
+
   /** Has this rav got enough of everything on it? */
   private dressed(p: Placed) {
     const g = this.garnish.get(p.r.id) ?? {};
@@ -473,7 +493,8 @@ export class BoxFocus {
   /** Where things are at: what the big word on screen should be telling you. */
   private currentPhase(): Phase {
     const live = this.placed.filter((p) => !p.slot.shut);
-    if (live.some((p) => p.cell < 0)) return 'arrange';
+    // (Only while there's somewhere to put them: a box with one too many used to sit on ARRANGE for good, with no dots to dress by.)
+    if (live.some((p) => p.cell < 0 && p.slot.cells.some((c) => !c.taken))) return 'arrange';
     if (live.every((p) => this.dressed(p))) return 'close';
     const need = B.flakesPerRav;
     const sav = live.filter((p) => !p.slot.gooey);
@@ -652,6 +673,12 @@ export class BoxFocus {
       const dd = Math.hypot(pl.x - p.x, pl.z - p.z);
       if (dd < Math.max(B.grab, pl.slot.cell * 0.55) && dd < bd) [best, bd] = [pl, dd];
     }
+    // A loose one: it hops home, and the finger keeps sweeping the rest in.
+    if (best && B.sweepSet && best.cell < 0 && this.setHome(best)) {
+      this.grip = { kind: 'sweep' };
+      this.pointer = e.pointerId;
+      return;
+    }
     if (best) {
       this.grip = { kind: 'rav', p: best, x0: e.clientX, y0: e.clientY, moved: false };
       this.pointer = e.pointerId;
@@ -675,6 +702,14 @@ export class BoxFocus {
   private move(e: PointerEvent) {
     const g = this.grip;
     if (!g || e.pointerId !== this.pointer) return;
+    if (g.kind === 'sweep') {
+      const at = this.floorAt(e);
+      for (const pl of this.placed) {
+        if (pl.cell >= 0 || pl.y > 0.5 || pl.delay > 0 || pl.slot.shut) continue;
+        if (Math.hypot(pl.x - at.x, pl.z - at.z) < Math.max(B.grab, pl.slot.cell * 0.6)) this.setHome(pl);
+      }
+      return;
+    }
     if (g.kind === 'rav') {
       if (!g.moved && Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < B.flipTapPx) return;
       const s = g.p.slot;
@@ -742,6 +777,7 @@ export class BoxFocus {
     const g = this.grip;
     if (!g || e.pointerId !== this.pointer) return;
     this.grip = null;
+    if (g.kind === 'sweep') return;
     if (g.kind === 'rav') {
       const pl = g.p;
       const s = pl.slot;

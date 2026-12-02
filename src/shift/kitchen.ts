@@ -1820,6 +1820,15 @@ export class Kitchen {
     return true;
   }
 
+  /** Tongs: in the trash. It's gone, and it's Matt's money. */
+  tongsTrash(r: Rav) {
+    r.state = 'dead';
+    this.wasteCents(RAV_PRICE[r.flavor], 1);
+    this.hint(`${FLAVORS[r.flavor].short} in the trash`);
+    this.events.push({ type: 'placed', x: 0, y: 0 });
+    return true;
+  }
+
   /** Tongs: set that rav down in the bowl or in a box. */
   tongsPut(r: Rav, to: Box | Basket | 'bowl') {
     r.state = 'in';

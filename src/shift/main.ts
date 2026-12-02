@@ -212,15 +212,18 @@ function orderUp(pts: number, perfect: boolean) {
   void document.body.offsetWidth;
   document.body.classList.toggle('kick', true);
 }
-const fillFrom = (sauce: 'marinara' | 'ranch' | 'mascarpone') => {
+const fillFrom = (sauce: 'marinara' | 'ranch' | 'mascarpone', at?: DOMRect) => {
   if (ladle.isOpen() || sharpie.isOpen() || boxFocus.isOpen()) return;
   const box = k.cupBox(sauce);
   // Nobody's waiting on it: the cold sauces can be cupped ahead, a few at a time. Marinara is to order.
   if (!box && !k.canSpare(sauce)) return k.say(sauce === 'marinara' ? 'Marinara’s poured to order: get a box out first' : 'That’s plenty made ahead');
   // One beat of play, right at the pan: a ring fills, you stop it in the gold.
   if (SAUCE.quick) {
+    // (Poured to order: with a cup this quick there's nothing to make ahead.)
+    if (!box) return k.say('Sauce is poured to order: get a box out and named first');
     const pan = document.querySelector<HTMLElement>(`.sauce-pan.${sauce === 'marinara' ? 'marinara' : 'cold'}`);
-    if (pan && !quickPour.active) quickPour.start(sauce, box, pan.getBoundingClientRect());
+    const over = at ?? pan?.getBoundingClientRect();
+    if (over && !quickPour.active) quickPour.start(sauce, box, over);
     return;
   }
   k.fillBox = box;

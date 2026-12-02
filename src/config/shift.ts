@@ -255,7 +255,8 @@ export const DROP_TAG_SECONDS = 1.6;
 /** Expo: the cold table where you prep styrofoam while the ravs cook. */
 export const EXPO = {
   /** A box comes off the stack already named for its order (no Sharpie step). The Sharpie is still there if you tap the lid. */
-  autoName: true,
+  // (Off again, Dan 2026-12-02: he missed the Sharpie at once. A kid's job with a big LEGIBLE! on it is the joke.)
+  autoName: false,
   /** Open boxes the cutting board holds. */
   boardMax: 3,
 };
@@ -286,9 +287,11 @@ export const PLATE = {
   pourMargin: 0.3,
   /** The silver bowl. */
   bowlW: 2.6,
-  bowlWall: 0.8,
+  // (Deeper, Dan 2026-12-02: sixteen cheese ravs overflowed it. The real one holds about twenty-five.)
+  bowlWall: 1.25,
   /** Shakes of salt per rav in the bowl (at least saltMin). */
-  saltPerRav: 0.12,
+  // (0: one shake salts the bowl, however many are in it. Needing a second shake for a big batch read as the game not hearing you.)
+  saltPerRav: 0,
   saltMin: 1,
   /** Sideways bowl travel (world units) that counts as a good toss. */
   tossNeed: 1,

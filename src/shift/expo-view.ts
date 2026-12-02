@@ -117,6 +117,11 @@ export class ExpoView {
     const ghost = el('div', 'tongs-ghost', document.body);
     ghost.innerHTML = tongsHtml();
     this.tongsBtn.classList.add('away');
+    // The trash can comes out while the tongs are in your hand.
+    const can = document.createElement('div');
+    can.className = 'trash-can';
+    can.innerHTML = '<i></i><b>TRASH</b>';
+    this.root.parentElement?.appendChild(can);
     let held: { r: Rav; from: Box | Basket | 'bowl' } | null = null;
     /** The zoom window: what you're looking into, what's in it, and which kind is picked. */
     let look: { from: Box | Basket | 'bowl'; kinds: ReturnType<Kitchen['tongsKinds']>; i: number; x0: number; y0: number } | null = null;
@@ -189,6 +194,8 @@ export class ExpoView {
       window.removeEventListener('pointercancel', up);
       ghost.remove();
       loupe.remove();
+      const canAt = can.getBoundingClientRect();
+      can.remove();
       this.tongsBtn.classList.remove('away');
       this.hover(null);
       if (held) {
@@ -201,7 +208,9 @@ export class ExpoView {
         // Over the foil tray: a cutlet is the sandwich line's now.
         const tr = this.tray.getBoundingClientRect();
         const overTray = pt.x > tr.left - 10 && pt.x < tr.right + 10 && pt.y > tr.top - 24 && pt.y < tr.bottom + 16;
-        if (overTray && this.k.trayCutlet(held.r)) {
+        const overCan = pt.x > canAt.left - 14 && pt.x < canAt.right + 14 && pt.y > canAt.top - 14 && pt.y < canAt.bottom + 14;
+        if (overCan) this.k.tongsTrash(held.r);
+        else if (overTray && this.k.trayCutlet(held.r)) {
           this.tray.classList.remove('got');
           void this.tray.offsetWidth;
           this.tray.classList.add('got');
@@ -215,7 +224,7 @@ export class ExpoView {
     window.addEventListener('pointercancel', up);
   }
   /** Touched a sauce pan: fill a cup from it. */
-  onSauce: ((sauce: Sauce) => void) | null = null;
+  onSauce: ((sauce: Sauce, at?: DOMRect) => void) | null = null;
 
   private pans = new Map<Sauce, HTMLElement>();
 
@@ -565,7 +574,13 @@ export class ExpoView {
         // A box with ravs in it: back up close to finish it. Otherwise the Sharpie.
         // A box that already has its name on it just sits there: no Sharpie again.
         if (b.ravs.length && this.onFocus) this.onFocus(b);
-        else if (b.labeled && this.k.itemFor(b)) haptic(3);
+        else if (b.labeled && this.k.itemFor(b)) {
+          // Named and waiting on a cup: the box says "needs marinara", so the box is where you ask for it.
+          const it = this.k.itemFor(b);
+          const need = it ? saucesFor(it.item).filter((s) => !b.sauces.includes(s)) : [];
+          if (need[0]) this.onSauce?.(need[0], node.getBoundingClientRect());
+          else haptic(3);
+        }
         else if (this.onLabel && this.k.unboxedItems().length) this.onLabel(b);
         else this.openPicker(b);
       };
