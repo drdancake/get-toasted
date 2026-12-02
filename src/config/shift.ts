@@ -15,7 +15,8 @@ export const STATION = {
   /** Heat the top basket gets when it's riding high on an overfull bottom basket. */
   highTopHeat: 0.6,
   /** Seconds a cooked basket should hang on the bar to drain before it goes in the salt bowl. Skip it and they're greasy. */
-  drainSeconds: 2.5,
+  // (Shorter: Wella, 2026-12-02, dragged a basket over at 2.3 s, got greasy ravs and no idea why.)
+  drainSeconds: 1.4,
   /** Long-way basket footprint in the station view. */
   basketW: 0.9,
   basketD: 2.1,
@@ -226,7 +227,8 @@ export const PASS = {
   /** How dark the fryers go behind the bowl. */
   veil: 0.55,
   /** The basket comes in with its pour corner this far right of the bowl's rim: a short drag left and it pours. */
-  spoutLead: 0.6,
+  // (Was 0.6: the basket arrived beside the bowl and needed a second drag to pour, which nobody could know. Wella: "I dragged the basket to the bowl but nothing happened." It arrives already over the bowl and pours.)
+  spoutLead: -0.5,
   /** How high above the bowl rim the basket comes in. */
   basketAbove: 0.9,
   /** A down-stroke at least this long, then back up, is one shake of salt. */
@@ -439,7 +441,11 @@ export const SAUCE = {
   },
   /** The fill line on the cup, and the fills that count. */
   line: 0.88,
-  perfect: [0.82, 0.97] as [number, number],
+  // (Wider, 2026-12-02: "wasn't forgiving enough to... nail the fill line".)
+  perfect: [0.79, 1.0] as [number, number],
+  /** Stopped short of the gold, the cup waits this long (seconds) for a tap to top it up before it's taken as it is; a top-up runs this fast (fill a second). */
+  topUpGrace: 1.3,
+  topUpRate: 0.2,
   okMin: 0.7,
   /** Past this it's overfilled: sauce down the side, cup tossed. */
   overflow: 1.08,

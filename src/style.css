@@ -1679,3 +1679,13 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .sling-coach u { animation: coach-word 2.6s steps(1) infinite, coach-text 2.6s steps(1) infinite; }
 @keyframes coach-text { 0% { font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { .sling-coach i, .sling-coach b { animation: none; } }
+
+/* ---- After Wella's first play, 2026-12-02 ---- */
+.pour-tag { position: fixed; z-index: 47; transform: translate(-50%, 0); white-space: nowrap; padding: 4px 12px; border-radius: 999px; background: #1a110dee; color: #fff3e0; border: 2px solid #fff3e0;
+  font-weight: 900; font-size: 12px; letter-spacing: 1px; pointer-events: none; }
+.lost-mark { position: fixed; z-index: 46; transform: translate(-50%, -50%); padding: 3px 10px; border-radius: 8px; background: #d7282f; color: #fff; border: 3px solid #2a1d12; font-weight: 900; font-size: 13px; letter-spacing: 1px;
+  white-space: nowrap; pointer-events: none; box-shadow: 0 0 16px #ff3b30, 0 4px 0 #2a1d12; animation: lost-mark 2.6s ease-out forwards; }
+@keyframes lost-mark { 0% { transform: translate(-50%, -50%) scale(2); opacity: 0; } 8% { transform: translate(-50%, -50%) scale(1); opacity: 1; } 80% { opacity: 1; } 100% { opacity: 0; } }
+.guide-arrow.pass { position: absolute; }
+.guide-arrow.pass::after { content: attr(data-word); position: absolute; left: 0; top: -70px; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px; border-radius: 999px; background: #ffd23f; color: #2a1d12;
+  border: 2px solid #2a1d12; font-weight: 900; font-size: 12px; letter-spacing: 1px; }

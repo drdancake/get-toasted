@@ -57,6 +57,11 @@ export class QuickPour {
   private run = 0;
   private after = 0;
   private flow = 0;
+  /** Stopped short of the gold: waiting to be topped up (seconds so far), or null while it's running. */
+  private held: number | null = null;
+  private topping = false;
+  private tilt = 0;
+  private tag: HTMLElement | null = null;
   private t = 0;
 
   constructor(
@@ -70,7 +75,13 @@ export class QuickPour {
         if (!this.el || this.done || performance.now() - this.since < 140) return;
         e.preventDefault();
         e.stopPropagation();
-        this.stop();
+        this.since = performance.now();
+        // A touch stops the pour; if it was stopped short, a touch tops it up.
+        if (this.held !== null) {
+          this.held = null;
+          this.topping = true;
+          this.say('TAP TO STOP');
+        } else this.stop();
       },
       true,
     );
@@ -133,6 +144,9 @@ export class QuickPour {
     this.run = 0;
     this.after = 0;
     this.flow = 0;
+    this.held = null;
+    this.topping = false;
+    this.tilt = 0;
     this.since = performance.now();
     this.sauceMat.color.set(COLOR[sauce]);
     this.skinMat.color.set(COLOR[sauce]).offsetHSL(0, 0, 0.07);
@@ -154,6 +168,13 @@ export class QuickPour {
     el.innerHTML = '<i></i><b>TAP TO STOP</b>';
     this.parent.appendChild(el);
     this.el = el;
+    const tag = document.createElement('div');
+    tag.className = 'pour-tag';
+    tag.style.left = `${this.rect.x + this.rect.w / 2}px`;
+    tag.style.top = `${this.rect.y + this.rect.h - 4}px`;
+    this.parent.appendChild(tag);
+    this.tag = tag;
+    this.say('TAP TO STOP');
     haptic(8);
   }
 
@@ -169,6 +190,22 @@ export class QuickPour {
     // It comes in and the ladle comes up before anything runs.
     if (this.age < SAUCE.quickIntro) return;
     const el = this.el;
+    // Stopped short: it waits for a top-up. Enough in it to serve, and it's taken as it is after a moment.
+    if (this.held !== null) {
+      this.held += dt;
+      this.flow = Math.max(0, this.flow - dt * 7);
+      if (this.held > (this.p >= SAUCE.okMin ? SAUCE.topUpGrace : 5)) this.finish();
+      return;
+    }
+    if (this.topping) {
+      // A top-up runs gently.
+      this.p = Math.min(SAUCE.quickMax, this.p + SAUCE.topUpRate * dt);
+      this.flow += (0.45 - this.flow) * Math.min(1, dt * 9);
+      el.style.setProperty('--p', `${(this.p / SAUCE.quickMax) * 360}deg`);
+      el.classList.toggle('gold', this.p >= SAUCE.perfect[0] && this.p <= SAUCE.perfect[1]);
+      if (this.p >= SAUCE.quickMax) this.finish();
+      return;
+    }
     this.run += dt;
     // Slow off the lip, a steady run, and slow again into the gold.
     const u = clamp01(this.run / SAUCE.quickSeconds);
@@ -186,7 +223,7 @@ export class QuickPour {
       this.step = st;
       sfx.catch(st);
     }
-    if (u >= 1) this.stop();
+    if (u >= 1) this.finish();
   }
 
   /** Draw the ladle and cup into the game's canvas, where the ring is. */
@@ -205,7 +242,9 @@ export class QuickPour {
     // The ladle comes up out of the tub full, swings over the cup, and tips; after the stop it rights itself and lifts away.
     const up = outCubic((this.age - 0.08) / (SAUCE.quickIntro - 0.08));
     const back = smooth(this.after / 0.3);
-    const tilt = this.done ? (0.18 + 0.72 * smooth(this.run / 0.45)) * (1 - back) : 0.18 * up + 0.72 * smooth(this.run / 0.45);
+    const want = this.done ? 0 : this.held !== null ? 0.3 : 0.18 * up + 0.72 * smooth(this.run / 0.45);
+    this.tilt += (want - this.tilt) * 0.2;
+    const tilt = this.tilt;
     const lx = 0.72 + (1 - up) * 0.5 + back * 0.25;
     const ly = 1.72 - (1 - up) * 1.3 + back * 0.35 + Math.sin(this.t * 5.2) * 0.01;
     this.ladle.position.set(lx, ly, 0);
@@ -226,7 +265,7 @@ export class QuickPour {
     // The stream: thin as it starts, full in the run, thinning to a thread and a last drop.
     const lipX = lx - Math.cos(tilt) * 0.4;
     const lipY = ly - Math.sin(tilt) * 0.4;
-    const pouring = this.flow > 0.03 && this.run > 0.05;
+    const pouring = this.flow > 0.03 && this.run > 0.05 && this.held === null;
     this.stream.visible = pouring;
     if (pouring) {
       // (It falls from the lip: the first of it takes a moment to reach the cup.)
@@ -253,10 +292,31 @@ export class QuickPour {
     r.autoClear = auto;
   }
 
+  private say(text: string) {
+    if (this.tag && this.tag.textContent !== text) this.tag.textContent = text;
+  }
+
+  /** A touch while it's running: in the gold or past it, that's the cup. Short of it, it waits to be topped up. */
   private stop() {
+    if (!this.el || this.done) return;
+    if (this.p < SAUCE.perfect[0]) {
+      this.held = 0;
+      this.topping = false;
+      this.say(this.p >= SAUCE.okMin ? 'A LITTLE SHORT · TAP TO TOP UP' : 'TOO SHORT · TAP TO TOP UP');
+      haptic(6);
+      return;
+    }
+    this.finish();
+  }
+
+  private finish() {
     const el = this.el;
     if (!el || this.done) return;
     this.done = true;
+    this.held = null;
+    const tag = this.tag;
+    this.tag = null;
+    if (tag?.parentElement) tag.parentElement.removeChild(tag);
     const fill = this.p;
     const perfect = fill >= SAUCE.perfect[0] && fill <= SAUCE.perfect[1];
     const short = fill < SAUCE.okMin;

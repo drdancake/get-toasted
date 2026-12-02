@@ -1566,6 +1566,11 @@ export class Kitchen {
     return c.ravs.some((r) => Math.hypot(c.x + r.lx * 0.7 - x, c.y + r.ly - y) < PLATE.pickRadius);
   }
 
+  /** Shakes of salt on what's in the bowl now. */
+  get saltCount() {
+    return this.bowlSalt;
+  }
+
   /** Pick up one rav with your fingers (or tongs) from the bowl, a box, or the basket in hand. */
   pickRav(x: number, y: number): Rav | null {
     if (this.scene !== 'pass' || this.phase !== 'playing') return null;
