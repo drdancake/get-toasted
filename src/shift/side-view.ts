@@ -189,6 +189,9 @@ export class SideView {
   /** The Arch itself, its tricolor band and the cup: real things in the freezer's scene. */
   private archSling = new ArchSling(FREEZER.archSize);
   private archUp = false;
+  /** The ghost hand that shows the slingshot move, until you've thrown a handful yourself this run. */
+  private coachEl!: HTMLElement;
+  private slingLearned = false;
   /** The shooter lane: which bin's ravs are in it and how many; and the plunger being pulled. */
   private lane = { bin: -1, n: 0 };
   private pull: { id: number; y0: number; power: number; target: number } | null = null;
@@ -452,6 +455,9 @@ export class SideView {
     };
     this.plungerEl.addEventListener('pointerup', fire);
     this.plungerEl.addEventListener('pointercancel', fire);
+    this.coachEl = el('div', 'sling-coach', this.dom);
+    this.coachEl.innerHTML = '<i></i><b></b><u>HOLD · PULL BACK · LET GO</u>';
+    this.coachEl.hidden = true;
     this.slingFx = el('div', 'sling-fx', this.dom);
     this.slingFx.innerHTML = '<div class="sling-tip"></div>';
     this.slingFx.hidden = true;
@@ -850,6 +856,9 @@ export class SideView {
         this.binOpenUntil[s.bin] = performance.now() + FREEZER.binLidSeconds * 1000;
         const sa = this.slingAim(s);
         const aiming = sa.armed;
+        // A handful, pulled back and let go: you've got it. A lone tap gets told there's more to it.
+        if (aiming && s.n > 1) this.slingLearned = true;
+        else if (!this.slingLearned) this.k.say('Hold the bin to grab a handful · pull back to aim · let go');
         let aim: { x: number; y: number } | null = null;
         if (aiming) {
           // The basket the arc ends on is the one they're for: it's out and loading. No basket there, and they land on the floor.
@@ -1228,7 +1237,6 @@ export class SideView {
       // The number rides beside the pouch, on the side away from the throw, where a thumb doesn't cover it.
       this.handTag.style.transform = `translate(-50%, -50%) translate(${Math.max(46, Math.min(window.innerWidth - 46, hold.x + (hold.x > window.innerWidth / 2 ? -78 : 78)))}px, ${hold.y - 30}px)`;
       // The Arch stands on the bin you pressed, and the cup is under your finger.
-      const ax = hold.x0;
       const g3 = k.freezerGeo;
       if (!this.archUp) {
         this.archUp = true;
@@ -1240,8 +1248,9 @@ export class SideView {
       if (tip) {
         const text = sa.armed ? (sa.slot === null ? 'NO BASKET THERE' : 'LET GO!') : 'PULL BACK TO AIM';
         if (tip.textContent !== text) tip.textContent = text;
-        tip.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, ax))}px`;
-        tip.style.top = `${Math.max(70, this.project(g3.bagX[hold.bin] ?? 0, (g3.bagYs?.[hold.bin] ?? g3.bagY) + FREEZER.archUp + FREEZER.archSize).y - 26)}px`;
+        tip.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, hold.x))}px`;
+        // (Right over your finger, where you're looking.)
+        tip.style.top = `${Math.max(70, hold.y - 96)}px`;
         tip.classList.toggle('go', sa.armed && sa.slot !== null);
       }
       if (sa.armed) {
@@ -1266,6 +1275,15 @@ export class SideView {
       }
     }
     if (this.slingFx.hidden === !!hold) this.slingFx.hidden = !hold;
+    // The ghost hand, over the bin that's wanted: press and hold, pull back, let go. On a loop until you do it.
+    const needs = k.scene === 'freezer' && !k.freezerLeaving && k.phase === 'playing' ? k.freezerNeeds() : [];
+    const teach = FREEZER.sling && !this.slingLearned && !hold && needs.length > 0 && !!k.freezerGeo && this.chestOpen > 0.9;
+    if (this.coachEl.hidden === teach) this.coachEl.hidden = !teach;
+    if (teach && k.freezerGeo) {
+      const bi = Math.max(0, SHIFT_FLAVORS.indexOf(needs[0]?.flavor ?? 'beef'));
+      const sp = this.project(k.freezerGeo.bagX[bi] ?? 0, (k.freezerGeo.bagYs?.[bi] ?? k.freezerGeo.bagY) + 0.5);
+      this.coachEl.style.transform = `translate(${sp.x}px, ${sp.y}px)`;
+    }
     // Let go (or put away): the band snaps back, the Arch twangs and sinks.
     if (!hold && this.archUp) {
       this.archUp = false;
