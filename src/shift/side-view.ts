@@ -1366,7 +1366,9 @@ export class SideView {
     // The grab: the big food, the grip's number, the cold air.
     this.grab.update(dt);
     const inFreezer = k.scene === 'freezer' && k.phase === 'playing' && !k.freezerLeaving;
-    if (this.grabChip.hidden === (!!FREEZER.grab && inFreezer)) this.grabChip.hidden = !(FREEZER.grab && inFreezer);
+    // (Swipe was chosen, 2026-12-02: the try-the-other-one chip only shows when FREEZER.grabChoice is on.)
+    const chip = !!FREEZER.grab && FREEZER.grabChoice && inFreezer;
+    if (this.grabChip.hidden === chip) this.grabChip.hidden = !chip;
     const foggy = k.scene === 'freezer' && this.chestOpen > 0.3;
     if (this.fogEl.hidden === foggy) this.fogEl.hidden = !foggy;
     if (foggy && k.freezerGeo) {

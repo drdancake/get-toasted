@@ -1129,6 +1129,9 @@ export class Kitchen {
       }
     }
     this.events.push({ type: 'drop', slot, nested, flavor: b.flavor });
+    // In the oil with the freezer still open and nothing else in hand: it shuts itself. (The tempo pass: shutting it was a
+    // step with no decision in it, and a first-timer who didn't find the lid stood in the cold while the basket burned.)
+    if (FREEZER.autoShut && this.scene === 'freezer' && !this.hands.some((h) => h.ravs.length)) this.closeFreezer();
     return true;
   }
 

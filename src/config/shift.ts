@@ -16,7 +16,7 @@ export const STATION = {
   highTopHeat: 0.6,
   /** Seconds a cooked basket should hang on the bar to drain before it goes in the salt bowl. Skip it and they're greasy. */
   // (Shorter: Wella, 2026-12-02, dragged a basket over at 2.3 s, got greasy ravs and no idea why.)
-  drainSeconds: 1.4,
+  drainSeconds: 0.8,
   /** A raw basket swiped down by at least this many px goes in the fryer under it, wherever the swipe ends. */
   swipeDropPx: 18,
   /** Long-way basket footprint in the station view. */
@@ -65,6 +65,10 @@ export const FREEZER = {
    * on the basket, where they land. The Arch stands over the bin that's wanted the whole time the freezer's open, and
    * they fly out through it. Off, it's the pull-back slingshot again.
    */
+  /** Drop the basket you loaded into the oil and the freezer shuts behind you. */
+  autoShut: true,
+  /** Show the SWIPE / SQUEEZE chip in the freezer. Off: swipe won the playtest. */
+  grabChoice: false,
   flick: true,
   /**
    * The grab (2026-12-02; see `src/shift/grab.ts`). Dan disliked the flick on sight ("nothing about it is intuitive") and
@@ -340,18 +344,19 @@ export const SHIFT_TICKETS = {
    * the more of them you get.
    */
   onlineBonus: 0.25,
-  minUpDelay: 2.5,
-  lifeBacklog: 70,
+  minUpDelay: 1.5,
+  lifeBacklog: 40,
   /** The first this-many tickets are easy: one item, one flavor, the small size. */
   // (Only the very first ticket of a run is a gimme now: a shift is five or six tickets, so three easy ones was most of it.)
   warmupTickets: 1,
-  intervalStart: 47,
-  intervalMin: 31,
+  // (The tempo pass: 47 and 31 were one order a minute. With a ten-second cook an order's a twenty-second job, two at once.)
+  intervalStart: 18,
+  intervalMin: 10,
   /** Seconds after a new level is announced before its first ticket prints. */
   afterLevelUp: 4,
   intervalDropPerMinute: 1.5,
-  lifeStart: 215,
-  lifeMin: 135,
+  lifeStart: 120,
+  lifeMin: 75,
   lifeDropPerMinute: 2,
   /** Tickets the rail holds side by side. Receipts are one width: a long order hangs longer. */
   railMax: 4,
@@ -464,7 +469,8 @@ export const PLATE = {
   saltPerRav: 0,
   saltMin: 1,
   /** Sideways bowl travel (world units) that counts as a good toss. */
-  tossNeed: 1,
+  // (0, was 1: the tempo pass. One tap of the shaker and the bowl's ready; the toss was a second gesture with no decision in it.)
+  tossNeed: 0,
   /** Grab radius for picking up one rav with your fingers (or tongs), world units. */
   pickRadius: 0.32,
   /** Pull a basket within this many seconds of its timer going off and it's ON THE BEEP. */
