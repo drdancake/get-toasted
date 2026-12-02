@@ -12,11 +12,12 @@ export const SHIFT = {
    * tickets to print and go out: a ticket is about 45 seconds apart early on and an order takes
    * about a minute from freezer to door.
    */
-  seconds: [240, 250, 270, 280, 300, 300],
+  // (The tempo pass: shorter shifts, more orders in each. A shift is a song, not an album.)
+  seconds: [165, 170, 180, 190, 200, 200],
   /** Last call: no new tickets this close to the end. If everything's out after that, the shift ends early. */
-  lastCall: 70,
+  lastCall: 30,
   /** What Matt needs from each shift, in dollars; after the list runs out it grows by this much a shift. */
-  targets: [40, 65, 95, 125, 160, 200],
+  targets: [50, 80, 115, 150, 190, 235],
   targetGrowth: 1.15,
   /** Later shifts pay better: everything earns this much more per shift after the first (shift 3 pays 1.4 times shift 1). */
   payPerShift: 0.2,

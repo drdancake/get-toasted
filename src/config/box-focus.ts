@@ -11,6 +11,9 @@ export const BOX_FOCUS = {
   sweepSet: false,
   /** A filled box doesn't pull you into the close-up: you're back at the fryers, and you tap the box when you're ready to dress it. */
   autoOpen: false,
+  /** Dressed, with its sauce: the lid comes down by itself and it's out. (The tempo pass: dragging the lid shut was a gesture with no decision in it. Short a cup, it waits for you.) */
+  autoClose: true,
+  autoCloseAfter: 0.25,
   /** Box floor size (world units) by box size; a rav is about 0.44 across, a gooey 0.7. */
   size: { S: [1.6, 1.1], M: [2.1, 2.0], L: [2.7, 2.7] } as Record<string, [number, number]>,
   wall: 0.42,

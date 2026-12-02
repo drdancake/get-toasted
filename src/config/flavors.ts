@@ -60,7 +60,10 @@ export interface FlavorDef {
  * about half a minute. Whole bars, so a basket dropped on the beat comes up golden on the beat.
  */
 // (Bars are longer at the hip hop tempo, so there are fewer of them: the seconds are about what they were.)
-export const COOK_BARS: Record<FlavorId, number> = { cheese: 9, buffalo: 10, gooey: 11, beef: 12, parm: 13, mozz: 14 };
+// (The tempo pass, 2026-12-02. These were 9 to 14 bars: a basket of beef took 31 seconds, and Dan's own run had its first
+// order out at 78 seconds. An arcade game pays out every few seconds. Now 3 to 5 bars: beef is about ten seconds, long
+// enough to set out a box and pour a cup, short enough that the gold ring is always about to happen.)
+export const COOK_BARS: Record<FlavorId, number> = { cheese: 3, buffalo: 3, gooey: 4, beef: 4, parm: 5, mozz: 5 };
 /** Seconds in a bar at the pulse's starting tempo (the kitchen cooks faster as the tempo climbs). */
 export const BAR_SECONDS = 240 / 92;
 
@@ -69,7 +72,7 @@ export const BAR_SECONDS = 240 / 92;
  * (Dan and Wella, 2026-12-02: "impossible to start raviolis while packaging... the raviolis cook too fast").
  * You're away from the fryer while you salt, box and dress; the window has to outlast that.
  */
-export const WINDOW_SLACK = 2.2;
+export const WINDOW_SLACK = 1.4;
 
 const def = (d: Omit<FlavorDef, 'cook'>): FlavorDef => ({ ...d, cook: COOK_BARS[d.id] * BAR_SECONDS, window: d.window * WINDOW_SLACK, okAfter: d.okAfter * WINDOW_SLACK });
 

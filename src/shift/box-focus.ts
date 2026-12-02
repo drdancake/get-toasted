@@ -491,6 +491,9 @@ export class BoxFocus {
   }
 
   /** Where things are at: what the big word on screen should be telling you. */
+  /** (autoClose) How long each box has been dressed and ready. */
+  private autoT = new Map<Slot, number>();
+
   private currentPhase(): Phase {
     const live = this.placed.filter((p) => !p.slot.shut);
     // (Only while there's somewhere to put them: a box with one too many used to sit on ARRANGE for good, with no dots to dress by.)
@@ -1006,7 +1009,32 @@ export class BoxFocus {
         const front = this.slots.find((s) => !s.shut);
         const ref = front ? this.k.itemFor(front.box) : null;
         const short = ph === 'close' && !!front && !!ref && front.box.sauces.length < saucesFor(ref.item).length;
-        prompt(short ? 'SAUCE??' : word, short ? undefined : gesture);
+        if (short) prompt('SAUCE??');
+        else if (!(B.autoClose && ph === 'close')) prompt(word, gesture);
+      }
+    }
+    // Dressed and sauced: the lid comes down and it goes.
+    if (B.autoClose && landed) {
+      for (const s of this.slots) {
+        if (s.shut) continue;
+        const mine = this.placed.filter((p) => p.slot === s);
+        const ref = this.k.itemFor(s.box);
+        const sauced = !ref || s.box.sauces.length >= saucesFor(ref.item).length;
+        if (!mine.length || !sauced || !mine.every((p) => this.dressed(p))) {
+          this.autoT.delete(s);
+          continue;
+        }
+        const t = (this.autoT.get(s) ?? 0) + dt;
+        this.autoT.set(s, t);
+        if (t < B.autoCloseAfter) continue;
+        s.lid = Math.min(1, s.lid + dt / 0.22);
+        if (s.lid >= 1) {
+          s.shut = true;
+          this.autoT.delete(s);
+          sfx.toss();
+          haptic(16);
+          window.setTimeout(() => this.send(s), LID_INK.has(s.box.id) ? 500 : 160);
+        }
       }
     }
     // The grid: the house cells breathe while you arrange; taken cells go quiet.
