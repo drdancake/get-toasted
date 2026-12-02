@@ -77,7 +77,15 @@ export const FREEZER = {
    * timing"). The first rav is yours at the press; past `pullStart` px each `pullPerRav` px adds one,
    * and the number the order wants is a wider notch (`pullAtTarget` px) so it's easy to stop on.
    */
-  pullStart: 14,
+  // (Shorter, Dan 2026-12-02: pulling down for twelve reached the bottom edge of the phone and set off the system's own
+  // gesture. There are only about 110 px under the bins. The whole range is now 75 px: twelve is anything past that.)
+  pullStart: 10,
+  /**
+   * How much pull (px) each count takes, from the second rav to the twelfth. It tightens as it goes ("more sensitive
+   * the further away you pull"), except the amounts people actually order: six and ten are wide notches, always in the
+   * same place, and twelve is everything beyond. Six sits 41 to 52 px back, ten 62 to 71, twelve from 75.
+   */
+  pullWidths: [10, 8, 7, 6, 11, 3.5, 3.5, 3.5, 9, 3.5, 3.5] as readonly number[],
   /**
    * The pull is a curve (Dan, the same day: "first few ravs pull back further... as the amount increases the
    * pullback is more sensitive"): the second rav takes `pullFirst` px, each one after takes `pullDecay` times
@@ -278,6 +286,15 @@ export const SHIFT_TICKETS = {
    * ticket waiting its turn is something to do next, not something already going wrong.
    */
   minUp: 2,
+  /**
+   * Online orders (Dan, 2026-12-02: "what if online orders are your reward for clearing the rail quickly enough... Matt
+   * can take an online bonus order... rewarding such efficiency that you can make more orders than a shift demands").
+   * Counter orders come at their own pace: that's what the shift demands. When you're caught up (every order on the rail
+   * is already in the fryer or further along, or the rail's empty) for `minUpDelay` seconds, Matt takes one online: an
+   * extra ticket, marked ONLINE, that pays this much more and waits `lifeBacklog` seconds longer. The better you work,
+   * the more of them you get.
+   */
+  onlineBonus: 0.25,
   minUpDelay: 2.5,
   lifeBacklog: 70,
   /** The first this-many tickets are easy: one item, one flavor, the small size. */

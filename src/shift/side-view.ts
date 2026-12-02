@@ -290,7 +290,7 @@ export class SideView {
   /** How far you have to pull (px) for the count to become n. The same every time: that's what makes it learnable. */
   private pullEdge(n: number) {
     let d = FREEZER.pullStart;
-    for (let k2 = 2; k2 < n; k2++) d += Math.max(FREEZER.pullMin, FREEZER.pullFirst * FREEZER.pullDecay ** (k2 - 2));
+    for (let k2 = 2; k2 < n; k2++) d += FREEZER.pullWidths[k2 - 2] ?? 3.5;
     return n <= 1 ? 0 : d;
   }
 

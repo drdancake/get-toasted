@@ -23,7 +23,7 @@ import { PLATE, STAGE } from '../config/shift';
 import { BEAT } from '../config/beat';
 import { PULSE } from '../config/pulse';
 import { SHIFT } from '../config/shifts';
-import { SAUCE } from '../config/shift';
+import { SAUCE, SHIFT_TICKETS } from '../config/shift';
 import { Pulse } from '../ui/pulse';
 import { VIRAL } from '../config/arcade';
 import { Beat } from '../ui/beat';
@@ -554,6 +554,11 @@ function frame(t: number) {
   hud.groove(grooving || k.phase === 'paused' ? groove.level : 0, groove.silent);
   for (const ev of k.events) {
     if (ev.type === 'served' && !demo.on && ev.pts > 0) orderUp(ev.pts, ev.quality === 'perfect');
+    // Matt took one online because you were caught up.
+    if (ev.type === 'ticketArrived' && ev.ticket.online && !demo.on) {
+      hud.note(`ONLINE ORDER · +${Math.round(SHIFT_TICKETS.onlineBonus * 100)}%`, now);
+      sfx.golden();
+    }
     // The dump: a thump, and the word for it.
     if (ev.type === 'dump' && !demo.on) {
       sfx.dump();
