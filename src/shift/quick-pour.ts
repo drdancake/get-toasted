@@ -8,11 +8,25 @@ type Box = NonNullable<ReturnType<Kitchen['cupBox']>>;
 
 const COLOR: Record<Sauce, string> = { marinara: '#d9301f', ranch: '#f3f0df', mascarpone: '#c98bd6' };
 
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+const smooth = (x: number) => {
+  const t = clamp01(x);
+  return t * t * (3 - 2 * t);
+};
+const outCubic = (x: number) => 1 - (1 - clamp01(x)) ** 3;
+const inCubic = (x: number) => clamp01(x) ** 3;
+const outBack = (x: number) => {
+  const t = clamp01(x) - 1;
+  return 1 + t * t * (2.2 * t + 1.2);
+};
+
 /**
  * The sauce cup, as one beat of play you can see happen: touch the pan and a ladle and a clear cup
- * slide in over it (real things, lit like the kitchen), the ladle tips, the sauce runs, the cup
- * fills. A ring round the cup shows how full; touch again to stop. In the gold is a perfect cup.
- * You never leave the fryers. (The full sauce tables are still in the game, behind SAUCE.quick.)
+ * slide in over it (real things, lit like the kitchen). The ladle comes up full, tips, the sauce
+ * runs and the cup fills; a ring round the cup shows how full. Touch again to stop: in the gold is
+ * a perfect cup. Everything eases: it starts slowly, runs, and slows again into the gold, so the
+ * stop is something you place, not something you snatch. (The full sauce tables are still in the
+ * game, behind SAUCE.quick.)
  */
 export class QuickPour {
   private el: HTMLElement | null = null;
@@ -29,13 +43,20 @@ export class QuickPour {
   private scene = new THREE.Scene();
   private cam = new THREE.PerspectiveCamera(34, 0.85, 0.1, 50);
   private ladle = new THREE.Group();
+  private cup = new THREE.Group();
   private fill: THREE.Mesh;
+  private skin: THREE.Mesh;
   private inLadle: THREE.Mesh;
   private stream: THREE.Mesh;
-  private sauceMat = new THREE.MeshStandardMaterial({ color: COLOR.marinara, roughness: 0.35 });
+  private drip: THREE.Mesh;
+  private sauceMat = new THREE.MeshStandardMaterial({ color: COLOR.marinara, roughness: 0.3 });
+  private skinMat = new THREE.MeshStandardMaterial({ color: COLOR.marinara, roughness: 0.18 });
   private rect = { x: 0, y: 0, w: 180, h: 212 };
-  private slide = 0;
-  private leave = 0;
+  /** Seconds since it came in, seconds of pouring, seconds since the stop. */
+  private age = 0;
+  private run = 0;
+  private after = 0;
+  private flow = 0;
   private t = 0;
 
   constructor(
@@ -70,7 +91,12 @@ export class QuickPour {
     foot.position.y = 0.015;
     this.fill = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.42, 1, 32), this.sauceMat);
     this.fill.visible = false;
-    s.add(this.fill, wall, rim, foot);
+    // The surface: a glossier skin on top, which rocks as the sauce lands on it.
+    this.skin = new THREE.Mesh(new THREE.CircleGeometry(0.5, 32), this.skinMat);
+    this.skin.rotation.x = -Math.PI / 2;
+    this.skin.visible = false;
+    this.cup.add(this.fill, this.skin, wall, rim, foot);
+    s.add(this.cup);
     // The ladle: a steel bowl on a long handle, sauce in it.
     const steel = new THREE.MeshStandardMaterial({ color: '#d9dee3', metalness: 0.7, roughness: 0.22, side: THREE.DoubleSide });
     const bowl = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), steel);
@@ -82,9 +108,11 @@ export class QuickPour {
     this.inLadle.position.y = -0.06;
     this.ladle.add(bowl, handle, this.inLadle);
     s.add(this.ladle);
-    this.stream = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 1, 10), this.sauceMat);
+    this.stream = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 1, 12), this.sauceMat);
     this.stream.visible = false;
-    s.add(this.stream);
+    this.drip = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), this.sauceMat);
+    this.drip.visible = false;
+    s.add(this.stream, this.drip);
     this.cam.position.set(0, 1.75, 4.9);
     this.cam.lookAt(0.12, 0.95, 0);
   }
@@ -101,12 +129,15 @@ export class QuickPour {
     this.p = 0;
     this.step = 0;
     this.done = false;
-    this.slide = 0;
-    this.leave = 0;
+    this.age = 0;
+    this.run = 0;
+    this.after = 0;
+    this.flow = 0;
     this.since = performance.now();
     this.sauceMat.color.set(COLOR[sauce]);
+    this.skinMat.color.set(COLOR[sauce]).offsetHSL(0, 0, 0.07);
     const W = window.innerWidth;
-    this.rect.w = Math.min(200, W * 0.5);
+    this.rect.w = Math.min(210, W * 0.52);
     this.rect.h = this.rect.w * 1.18;
     this.rect.x = over.left + over.width / 2 > W / 2 ? W - this.rect.w - 6 : 6;
     this.rect.y = Math.max(80, over.top - this.rect.h - 6);
@@ -129,13 +160,23 @@ export class QuickPour {
   update(dt: number) {
     this.t += dt;
     if (!this.el) return;
-    this.slide = Math.min(1, this.slide + dt / 0.16);
+    this.age += dt;
     if (this.done) {
-      this.leave += dt;
+      this.after += dt;
+      this.flow = Math.max(0, this.flow - dt * 7);
       return;
     }
+    // It comes in and the ladle comes up before anything runs.
+    if (this.age < SAUCE.quickIntro) return;
     const el = this.el;
-    this.p = Math.min(SAUCE.quickMax, this.p + (dt / SAUCE.quickSeconds) * SAUCE.quickMax);
+    this.run += dt;
+    // Slow off the lip, a steady run, and slow again into the gold.
+    const u = clamp01(this.run / SAUCE.quickSeconds);
+    const eased = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
+    const was = this.p;
+    this.p = SAUCE.quickMax * eased;
+    const rate = dt > 0 ? (this.p - was) / dt / (SAUCE.quickMax / SAUCE.quickSeconds) : 0;
+    this.flow += (clamp01(rate / 1.6 + 0.25) - this.flow) * Math.min(1, dt * 9);
     el.style.setProperty('--p', `${(this.p / SAUCE.quickMax) * 360}deg`);
     const inGold = this.p >= SAUCE.perfect[0] && this.p <= SAUCE.perfect[1];
     el.classList.toggle('gold', inGold);
@@ -145,38 +186,59 @@ export class QuickPour {
       this.step = st;
       sfx.catch(st);
     }
-    if (this.p >= SAUCE.quickMax) this.stop();
+    if (u >= 1) this.stop();
   }
 
   /** Draw the ladle and cup into the game's canvas, where the ring is. */
   renderInto(r: THREE.WebGLRenderer) {
     if (!this.el) return;
     const full = r.domElement.getBoundingClientRect();
-    // Slides in from its side of the screen, and back out when it's done.
-    const out = Math.max(1 - this.slide, Math.max(0, this.leave - 0.3) / 0.2);
+    // It glides in from its side of the screen and settles; when it's done it draws back the way it came.
+    const inn = outBack(this.age / 0.34);
+    const out = inCubic((this.after - 0.34) / 0.26);
+    const off = 1 - inn + out;
     if (out >= 1) return;
     const fromRight = this.rect.x > full.width / 2;
-    const x = this.rect.x + (fromRight ? 1 : -1) * out * (this.rect.w + 12) - full.left;
+    const x = this.rect.x + (fromRight ? 1 : -1) * off * (this.rect.w + 14) - full.left;
     const y = full.bottom - (this.rect.y + this.rect.h);
-    // The pour: the ladle tips as it goes, the stream runs while it's tipped, the level climbs.
-    const lvl = Math.min(1, this.p / SAUCE.quickMax);
-    const tip = this.done ? Math.max(0, 0.9 - this.leave * 5) : Math.min(0.9, 0.25 + this.p * 0.9);
-    this.ladle.position.set(0.72, 1.72 + Math.sin(this.t * 7) * 0.012, 0);
-    this.ladle.rotation.z = tip;
+    const lvl = clamp01(this.p / SAUCE.quickMax);
+    // The ladle comes up out of the tub full, swings over the cup, and tips; after the stop it rights itself and lifts away.
+    const up = outCubic((this.age - 0.08) / (SAUCE.quickIntro - 0.08));
+    const back = smooth(this.after / 0.3);
+    const tilt = this.done ? (0.18 + 0.72 * smooth(this.run / 0.45)) * (1 - back) : 0.18 * up + 0.72 * smooth(this.run / 0.45);
+    const lx = 0.72 + (1 - up) * 0.5 + back * 0.25;
+    const ly = 1.72 - (1 - up) * 1.3 + back * 0.35 + Math.sin(this.t * 5.2) * 0.01;
+    this.ladle.position.set(lx, ly, 0);
+    this.ladle.rotation.z = tilt;
     this.inLadle.scale.setScalar(Math.max(0.2, 1 - lvl * 0.75));
+    // The cup: it rises as it fills, the skin rocks under the stream, and it gives a little as the pour stops.
     const h = Math.max(0.02, 0.95 * lvl);
-    this.fill.visible = lvl > 0.01;
-    this.fill.scale.set(0.84 + 0.16 * lvl, h, 0.84 + 0.16 * lvl);
+    const wide = 0.84 + 0.16 * lvl;
+    this.fill.visible = this.skin.visible = lvl > 0.01;
+    this.fill.scale.set(wide, h, wide);
     this.fill.position.y = h / 2 + 0.02;
-    const pouring = !this.done && this.p > 0.02;
+    this.skin.scale.setScalar(wide * (1 + Math.sin(this.t * 19) * 0.012 * this.flow));
+    this.skin.position.y = h + 0.021;
+    this.skin.rotation.y = this.t * 0.6;
+    this.skin.rotation.z = Math.sin(this.t * 11) * 0.035 * this.flow;
+    const settle = this.done ? Math.sin(Math.min(1, this.after / 0.28) * Math.PI) * 0.05 : 0;
+    this.cup.scale.set(1 + settle, 1 - settle, 1 + settle);
+    // The stream: thin as it starts, full in the run, thinning to a thread and a last drop.
+    const lipX = lx - Math.cos(tilt) * 0.4;
+    const lipY = ly - Math.sin(tilt) * 0.4;
+    const pouring = this.flow > 0.03 && this.run > 0.05;
     this.stream.visible = pouring;
     if (pouring) {
-      const lipX = 0.72 - Math.cos(tip) * 0.4;
-      const lipY = 1.72 - Math.sin(tip) * 0.4;
-      const len = Math.max(0.05, lipY - h);
-      this.stream.scale.set(1 + Math.sin(this.t * 23) * 0.12, len, 1);
-      this.stream.position.set(lipX, h + len / 2, 0);
+      // (It falls from the lip: the first of it takes a moment to reach the cup.)
+      const fall = clamp01(this.run / 0.24) ** 2;
+      const len = Math.max(0.05, (lipY - h) * fall);
+      const thick = (0.35 + 0.85 * this.flow) * (1 + Math.sin(this.t * 23) * 0.06);
+      this.stream.scale.set(thick, len, thick);
+      this.stream.position.set(lipX, lipY - len / 2, 0);
     }
+    const dropT = (this.after - 0.1) / 0.22;
+    this.drip.visible = this.done && dropT > 0 && dropT < 1;
+    if (this.drip.visible) this.drip.position.set(lipX, lipY - (lipY - h) * dropT * dropT, 0);
     this.cam.aspect = this.rect.w / this.rect.h;
     this.cam.updateProjectionMatrix();
     const auto = r.autoClear;
@@ -217,6 +279,6 @@ export class QuickPour {
     window.setTimeout(() => {
       if (el.parentElement) el.parentElement.removeChild(el);
       if (this.el === el) this.el = null;
-    }, 520);
+    }, 640);
   }
 }

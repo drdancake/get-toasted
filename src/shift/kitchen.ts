@@ -4,7 +4,7 @@ import { LEVELS } from '../config/levels';
 import { SHIFT } from '../config/shifts';
 import { BEST_SCORE_KEY, FRYERS, SCORING, SLOTS_PER_FRYER } from '../config/game';
 import { MENU, PRESENTATION, RAV_PRICE, REPUTATION, TIPS } from '../config/money';
-import { NAMES } from '../config/names';
+import { INITIALS, NAMES } from '../config/names';
 import { EXPO, FREEZER, PLATE, SAUCE, SHIFT_TICKETS, STATION, TIMER_BEEP_EVERY, TIMER_CHANNELS, STAGE } from '../config/shift';
 import { BASKET, BOX, WORLD } from '../config/toss';
 import { isFailure, landmarks, qualityAt } from '../game/doneness';
@@ -713,6 +713,14 @@ export class Kitchen {
     return true;
   }
 
+  /** A guest: a first name and a last initial, and never one that's already on the rail. */
+  private guestName() {
+    const taken = new Set([...this.tickets, ...this.pile].map((t) => (t.name ?? '').split(' ')[0]));
+    let first = pick(NAMES);
+    for (let i = 0; i < 12 && taken.has(first); i++) first = pick(NAMES);
+    return `${first} ${pick(INITIALS)}.`;
+  }
+
   /** Game seconds left on a channel, or null when idle. */
   timerLeft(i: number) {
     const t = this.timers[i];
@@ -1417,6 +1425,11 @@ export class Kitchen {
       for (const r of b.ravs) r.state = 'in';
       // Full baskets come out and hook on a free back bar, ready to drop.
       if (b.ravs.length && this.hookAnywhere(b)) continue;
+      // An empty one that was only out as a target goes back on its bar. (It never went in the freezer: nothing to forget.)
+      if (!b.ravs.length && FREEZER.parkBaskets) {
+        this.hang(b);
+        continue;
+      }
       if (b.ravs.length) this.hint('No free bar to hang it on');
       left.push(b);
     }
@@ -2747,7 +2760,7 @@ export class Kitchen {
         extra *= T.extraItemFalloff;
       }
       const life = Math.max(T.lifeMin, T.lifeStart - T.lifeDropPerMinute * minutes) + T.lifePerItem * (items.length - 1) + (toppedUp ? T.lifeBacklog : 0);
-      this.pile.push({ id: this.nextId++, name: pick(NAMES), items, bornAt: this.time, life });
+      this.pile.push({ id: this.nextId++, name: this.guestName(), items, bornAt: this.time, life });
       this.nextTicketAt =
         this.time + Math.max(T.intervalMin, T.intervalStart - T.intervalDropPerMinute * minutes) * (0.7 + 0.3 * items.length) * (this.viral ? VIRAL.rush : 1);
     }

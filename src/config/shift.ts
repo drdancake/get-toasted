@@ -66,8 +66,15 @@ export const FREEZER = {
    * and the number the order wants is a wider notch (`pullAtTarget` px) so it's easy to stop on.
    */
   pullStart: 18,
-  pullPerRav: 12,
-  pullAtTarget: 30,
+  /**
+   * The pull is a curve (Dan, the same day: "first few ravs pull back further... as the amount increases the
+   * pullback is more sensitive"): the second rav takes `pullFirst` px, each one after takes `pullDecay` times
+   * the one before, never less than `pullMin`; the order's number is `pullTargetWide` times its width.
+   */
+  pullFirst: 30,
+  pullDecay: 0.8,
+  pullMin: 8,
+  pullTargetWide: 2.2,
   /** How tall (and wide) the Arch stands, in world units, and how far up the bin it's planted. */
   archSize: 3.7,
   archUp: 0.7,
@@ -383,7 +390,10 @@ export const SAUCE = {
   /** Sauce is one beat: touch the pan, a ring fills over it, touch again to stop (in the gold is perfect). False brings the full sauce tables back. */
   quick: true,
   /** How long the ring takes to run from empty to overflowing (seconds: two beats), and where overflowing is (the line is `line`). */
-  quickSeconds: 1.05,
+  // (Slower, Dan 2026-12-02: "goes too fast... it can even be a little slower... efficient but exquisite". It eases in and out, so the gold comes up slowly.)
+  quickSeconds: 2.3,
+  /** Seconds for the ladle and cup to come in and the ladle to come up, before anything runs. */
+  quickIntro: 0.42,
   quickMax: 1.12,
   /**
    * Cups already lidded at the start of a shift: none. Every order's cup is filled for that order
