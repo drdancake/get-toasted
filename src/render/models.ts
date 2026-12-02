@@ -769,8 +769,10 @@ function kitchenReflection() {
     sky.addColorStop(0.52, '#a8381f');
     sky.addColorStop(0.56, '#8d949a');
     sky.addColorStop(0.66, '#5d646a');
-    sky.addColorStop(0.7, '#d9a45f');
-    sky.addColorStop(1, '#6b4a26');
+    // (Below the horizon it's steel table and shadow, not the wood floor: a bowl that mirrored the floor read as a wooden bowl.)
+    sky.addColorStop(0.7, '#c4cacf');
+    sky.addColorStop(0.86, '#8a9197');
+    sky.addColorStop(1, '#4d5358');
     g.fillStyle = sky;
     g.fillRect(0, 0, 512, 256);
     // Strip lights across the ceiling, and a window's worth of daylight off to one side.

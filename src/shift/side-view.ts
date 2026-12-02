@@ -121,7 +121,7 @@ function shakerModel() {
 
 /**
  * The salt bowl at the pass, sized to the physics bowl (origin at the floor center).
- * The back half is polished steel; the front half is see-through so you can watch the ravs inside.
+ * Polished steel all the way round; you see what's in it over the rim.
  */
 function platingBowl(w: number, wall: number) {
   const g = new THREE.Group();
@@ -130,7 +130,9 @@ function platingBowl(w: number, wall: number) {
   const pts = mixingBowlProfile(w / 2, depth, w * 0.17, 0);
   const glassy = new THREE.MeshStandardMaterial({ color: '#d9dee3', metalness: 0.7, roughness: 0.2, transparent: true, opacity: 0.4, depthWrite: false, side: THREE.DoubleSide });
   g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 32, Math.PI / 2, Math.PI), BOWL_STEEL));
-  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 32, -Math.PI / 2, Math.PI), glassy));
+  // (The front half was see-through, to show the ravs. Dan, 2026-12-02: "I don't like that it's translucent." It's a steel bowl all the way round.)
+  void glassy;
+  g.add(new THREE.Mesh(new THREE.LatheGeometry(pts, 32, -Math.PI / 2, Math.PI), BOWL_STEEL));
   g.add(bowlRim(w / 2, depth, BOWL_STEEL));
   // Salt in the bottom once you've shaken some in.
   const salt = new THREE.Mesh(new THREE.CircleGeometry(w * 0.2, 16), new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: 1 }));
@@ -1605,7 +1607,8 @@ export class SideView {
         // Sit them in the middle of the bowl's depth so they read as inside it; tipped, they ride the tilt.
         // The bowl is round: ravs settle toward the middle and down into the belly.
         const lx = (r.lx + (k.bowlDir * (k.bowl.w / 2 - 0.3) - r.lx) * k.bowlTilt * 0.6) * 0.7;
-        const ly = r.ly - 0.06 + Math.abs(lx) * 0.25;
+        // (Heaped up toward the rim: the bowl is solid steel now, so what's in it has to show over the top.)
+        const ly = PLATE.bowlHeap + (r.ly - 0.06) * 0.7 + Math.abs(lx) * 0.12;
         this.drawRav(r, k.bowl.x + lx * bc - ly * bs, k.bowl.y + lx * bs + ly * bc, t);
         const m = this.ravs.get(r);
         m.position.z = -0.1 + (m.userData.zj as number) * 0.6;
