@@ -1950,6 +1950,8 @@ export class Kitchen {
     if (!b) return null;
     b.itemId = next.item.id;
     b.wax = b.size === 'S' ? 'small' : 'big';
+    // (It arrives with the name on it: that step had no decision in it.)
+    if (EXPO.autoName) b.labeled = true;
     return b;
   }
 

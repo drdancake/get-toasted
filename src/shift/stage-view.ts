@@ -61,6 +61,9 @@ export class StageView {
   private coach: HTMLElement;
   private freezerBtn: HTMLButtonElement;
   private drainTags: HTMLElement[] = [];
+  /** The bouncing arrow over whatever wants you next. */
+  private arrow!: HTMLElement;
+  private lastTouch = 0;
   /** The cook ring over each fryer slot: how done the basket in it is. */
   private rings: HTMLElement[] = [];
   private ringState: string[] = [];
@@ -90,6 +93,9 @@ export class StageView {
     }
     this.dom = el('div', 'station-ui stage-ui', ui);
     for (let i = 0; i < k.slots.length; i++) this.drainTags.push(el('div', 'drain-tag', this.dom));
+    this.arrow = el('div', 'guide-arrow', this.dom);
+    this.arrow.hidden = true;
+    window.addEventListener('pointerdown', () => (this.lastTouch = performance.now()), true);
     for (let i = 0; i < k.slots.length; i++) {
       const ring = el('div', 'cook-ring', this.dom);
       ring.innerHTML = '<b></b>';
@@ -658,6 +664,39 @@ export class StageView {
       ring.style.setProperty('--p', (c.state === 'cooking' ? c.progress : c.state === 'golden' ? 1 - c.frac : c.state === 'late' ? 1 - c.frac : 0).toFixed(3));
       this.place(ring, (this.slotX[slot] ?? 0) + this.rollX(slot), this.oilY + STAGE.ringLift);
     });
+    // The arrow: all through the first shift, and after that whenever you've stopped for a few seconds, it points at the next thing.
+    const idle = performance.now() - this.lastTouch > STAGE.arrowIdle * 1000;
+    let at: { x: number; y: number } | null = null;
+    if (job?.target && k.phase === 'playing' && k.scene === 'station' && !this.drags.size && (k.shift === 1 || idle) && !document.body.classList.contains('saucing') && !document.body.classList.contains('box-focusing')) {
+      const rectTop = (r: DOMRect) => ({ x: r.left + r.width / 2, y: r.top - 6 });
+      // (An order nobody's started begins at the freezer, whatever's in your hand.)
+      if (job.target === 'freezer' || job.key === 'freezer') at = rectTop(this.freezerBtn.getBoundingClientRect());
+      else if (job.target === 'expo') {
+        const sup = document.querySelector('.expo-ui.bench .box-stack') ?? document.querySelector('.expo-ui.bench .supplies');
+        if (sup) at = rectTop(sup.getBoundingClientRect());
+      } else if (job.target === 'bowl') {
+        const p = this.side.project(k.bowl.x, k.bowl.top + 0.9);
+        at = { x: p.x, y: p.y };
+      } else if (job.target === 'oil') {
+        // The basket that's ready to pull, or failing that the one hanging raw, or the first open fryer.
+        let slot = k.slots.findIndex((_, i) => ['golden', 'late'].includes(k.cookState(i)?.state ?? ''));
+        let y = this.oilY + STAGE.ringLift + 0.9;
+        if (slot < 0) {
+          slot = k.hooked.findIndex((b) => !!b?.ravs.length && b.ravs.every((r) => r.cooked === 0));
+          y = this.hookY + BASKET.wall + 1.0;
+        }
+        if (slot < 0) slot = k.slots.findIndex((s) => !s.length);
+        if (slot >= 0) {
+          const p = this.side.project((this.slotX[slot] ?? 0) + this.rollX(slot), y);
+          at = { x: p.x, y: p.y };
+        }
+      } else if (job.target === 'bar') {
+        const p = this.side.project(this.slotX[0] ?? 0, this.hookY + BASKET.wall + 1.0);
+        at = { x: p.x, y: p.y };
+      }
+    }
+    this.arrow.hidden = !at;
+    if (at) this.arrow.style.transform = `translate(${at.x}px, ${at.y}px)`;
     const d = [...this.drags.values()].find((x) => x.kind === 'carry');
     if (d?.kind === 'carry') {
       const zone = this.zoneAt(d.x, d.y + BASKET.wall * 0.5);

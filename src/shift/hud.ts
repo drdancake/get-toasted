@@ -487,6 +487,8 @@ export class ShiftHud {
   private summary(ev: Extract<KitchenEvent, { type: 'shiftEnd' }>) {
     const ratio = ev.earned / Math.max(1, ev.target);
     const grade = ratio >= 2 ? 'S' : ratio >= 1.5 ? 'A' : ratio >= 1.2 ? 'B' : ratio >= 1 ? 'C' : 'F';
+    // Stars: one for making Matt's number, two for a good margin over it, three for crushing it.
+    const stars = ratio >= SHIFT.stars[2] ? 3 : ratio >= SHIFT.stars[1] ? 2 : ratio >= SHIFT.stars[0] ? 1 : 0;
     const nextTarget = this.k.target; // (asked before the shift number moves on: recomputed below)
     void nextTarget;
     const math = MATT_MATH[ev.shift % MATT_MATH.length] ?? '';
@@ -497,6 +499,7 @@ export class ShiftHud {
       this.screen.innerHTML = `
         <div class="title small">SHIFT ${ev.shift} DONE</div>
         <div class="grade g-${grade}">${grade}</div>
+        <div class="stars" aria-label="${stars} of 3 stars">${[0, 1, 2].map((i) => `<i class="${i < stars ? 'on' : ''}" style="animation-delay:${0.25 + i * 0.22}s">★</i>`).join('')}</div>
         <div class="final-stats shift-stats">
           <span><b>${money(ev.earned * 1000)}</b>brought in</span>
           <span><b>$${ev.target}</b>Matt needed</span>

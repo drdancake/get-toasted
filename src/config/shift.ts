@@ -102,6 +102,8 @@ export const FREEZER = {
  * fractions of the screen from the top.
  */
 export const STAGE = {
+  /** After the first shift, the guide arrow only appears when you haven't touched anything for this long (seconds). */
+  arrowIdle: 4,
   /** How far above the oil the cook ring floats over its basket (world units). */
   ringLift: 1.3,
   /** World units across the screen (wider than the classic view, so four baskets fit side by side). */
@@ -252,6 +254,8 @@ export const DROP_TAG_SECONDS = 1.6;
 
 /** Expo: the cold table where you prep styrofoam while the ravs cook. */
 export const EXPO = {
+  /** A box comes off the stack already named for its order (no Sharpie step). The Sharpie is still there if you tap the lid. */
+  autoName: true,
   /** Open boxes the cutting board holds. */
   boardMax: 3,
 };
@@ -284,10 +288,10 @@ export const PLATE = {
   bowlW: 2.6,
   bowlWall: 0.8,
   /** Shakes of salt per rav in the bowl (at least saltMin). */
-  saltPerRav: 0.35,
+  saltPerRav: 0.12,
   saltMin: 1,
   /** Sideways bowl travel (world units) that counts as a good toss. */
-  tossNeed: 2,
+  tossNeed: 1,
   /** Grab radius for picking up one rav with your fingers (or tongs), world units. */
   pickRadius: 0.32,
   /** Pull a basket within this many seconds of its timer going off and it's ON THE BEEP. */
@@ -307,6 +311,11 @@ export const PLATE = {
 
 /** Sauce cups and the ladle game. */
 export const SAUCE = {
+  /** Sauce is one beat: touch the pan, a ring fills over it, touch again to stop (in the gold is perfect). False brings the full sauce tables back. */
+  quick: true,
+  /** How long the ring takes to run from empty to overflowing (seconds: two beats), and where overflowing is (the line is `line`). */
+  quickSeconds: 1.05,
+  quickMax: 1.12,
   /**
    * Cups already lidded at the start of a shift: none. Every order's cup is filled for that order
    * (ranch runs fast and thin, marinara medium and chunky, mascarpone is a slow scrape).

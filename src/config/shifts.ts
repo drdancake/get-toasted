@@ -5,6 +5,8 @@
 // you're fired.
 
 export const SHIFT = {
+  /** What you brought in against Matt's number, for one, two and three stars. */
+  stars: [1, 1.35, 1.8] as [number, number, number],
   /**
    * How long each shift runs (game seconds); the last one repeats. Long enough for five or six
    * tickets to print and go out: a ticket is about 45 seconds apart early on and an order takes

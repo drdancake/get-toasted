@@ -205,6 +205,15 @@ Fryers in front (two Pitcos, four baskets; the Castle 350 is wings only, out of 
     - *Draining uses the ring.* A blue ring fills on the hanging basket while it drips, then gold with SALT (or BOX for gooey).
     - *The first time a sauce table opened, the game hitched* (his note). The tables and their shaders are now built under the count-in at the start of a shift. His phone was running 51 to 60 frames a second at full resolution.
     - *Still to get the same treatment:* naming the box, the sauce pour, salting, the freezer.
+  - *The arcade pass (Dan, 2026-12-02: "masterfully upgrade the whole experience... don't hold back"). Built the same day; decisions made without asking, each one a switch in config:*
+    - *Sauce is one beat.* Touch the pan and a ring fills right over it; touch again to stop. In the gold band is a perfect cup, short of the line is no cup, past the gold is over. You never leave the fryers. With no box waiting, the same touch cups one ahead. The full 3D sauce tables are still in the game behind `SAUCE.quick = false`. (This settles the open question from pass 3 for now: the careful version is kept, but off.)
+    - *A box comes off the stack named.* The Sharpie step had no decision in it (`EXPO.autoName`).
+    - *Salt is one shake and one toss* (`PLATE.saltPerRav`, `tossNeed`).
+    - *A gold arrow bounces over whatever wants you next*: the freezer for an order nobody's started, the basket to drop, the ring that's gone gold, the bowl, the box stack. All through the first shift; after that only when you've stopped touching the screen for four seconds (`STAGE.arrowIdle`). This is the answer to the first thirty seconds doing nothing.
+    - *An order going out pays visibly*: coins fly from the box to the till, and the till kicks when they land.
+    - *Stars on the shift summary*: one for making Matt's number, two for 1.35 times it, three for 1.8 times (`SHIFT.stars`).
+    - *The frame is a cabinet's marquee*: the top bar is dark with a neon-red take, a green target and an amber clock; the freezer bar is a dark button with neon-green lettering; the scene's corners fall away a little. The kitchen itself stays daylight.
+    - *Not done in this pass:* online orders, a hero shot for the food, the attract reel and scoreboard polish, the title screen (still the cream card), tablet layout.
   - *Pass 2, the backlog's story (next).* Online orders: when it's slow Matt turns them on; ASAP ones go straight to the rail, scheduled ones wait to the side with a pickup time and are best fired to finish as the guest arrives. Needs from Dan: what an online ticket looks like and where a scheduled one physically waits. And everything you can use next glows.
   - *Pass 3, the microgames.* Sauce, naming, plating and garnish each become a few-second burst: a big word, one gesture, a snap. Proposed: the quick gesture gets the order out, the old careful version is what a perfect looks like. Dan to confirm.
   - *Pass 4, the cabinet frame.* Attract reel, the scoreboard, stars per shift, a rush at last call.

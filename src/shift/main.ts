@@ -1,3 +1,4 @@
+import { QuickPour } from './quick-pour';
 import { BOX_FOCUS } from '../config/box-focus';
 import { LEVELS } from '../config/levels';
 import * as THREE from 'three';
@@ -22,6 +23,7 @@ import { PLATE, STAGE } from '../config/shift';
 import { BEAT } from '../config/beat';
 import { PULSE } from '../config/pulse';
 import { SHIFT } from '../config/shifts';
+import { SAUCE } from '../config/shift';
 import { Pulse } from '../ui/pulse';
 import { VIRAL } from '../config/arcade';
 import { Beat } from '../ui/beat';
@@ -169,11 +171,58 @@ boxFocus.onClose = () => {
 // Sauce is filled per order, and you pick the pan: ranch and mascarpone in the cold table on the
 // left, marinara in the hot table on the right. The cup goes into the next box short a cup, right
 // sauce or not.
+const quickPour = new QuickPour(ui, k);
+quickPour.onResult = (word, good, x, y) => popWord(word, good ? 'gold' : 'plain', x, y - 54);
+/** A word that pops off a spot on screen and floats away. */
+function popWord(text: string, kind: 'gold' | 'plain' | 'green', x: number, y: number) {
+  const pop = document.createElement('div');
+  pop.className = `pop-word ${kind}`;
+  pop.textContent = text;
+  pop.style.left = `${Math.max(60, Math.min(window.innerWidth - 60, x))}px`;
+  pop.style.top = `${y}px`;
+  ui.appendChild(pop);
+  window.setTimeout(() => ui.contains(pop) && ui.removeChild(pop), 900);
+}
+/** An order's out: the word slams in, and the money flies up to the till. */
+function orderUp(pts: number, perfect: boolean) {
+  const fromEl = document.querySelector('.expo-ui.bench .xbox') ?? document.querySelector('.expo-ui.bench');
+  const toEl = document.querySelector('.score');
+  const from = fromEl?.getBoundingClientRect();
+  const to = toEl?.getBoundingClientRect();
+  const fx = from ? from.left + from.width / 2 : window.innerWidth / 2;
+  const fy = from ? from.top : window.innerHeight * 0.7;
+  // (The toast already says what it was and what it paid: this is the money moving.)
+  void perfect;
+  if (calm || !to) return;
+  const n = Math.max(4, Math.min(14, Math.round(pts / 900)));
+  for (let i = 0; i < n; i++) {
+    const c = document.createElement('div');
+    c.className = 'coin';
+    c.textContent = '$';
+    c.style.left = `${fx + (Math.random() - 0.5) * 70}px`;
+    c.style.top = `${fy + (Math.random() - 0.5) * 30}px`;
+    c.style.setProperty('--dx', `${to.left + to.width / 2 - fx}px`);
+    c.style.setProperty('--dy', `${to.top + to.height / 2 - fy}px`);
+    c.style.animationDelay = `${i * 45}ms`;
+    ui.appendChild(c);
+    window.setTimeout(() => ui.contains(c) && ui.removeChild(c), 900 + i * 45);
+  }
+  // (The till takes the hit.)
+  document.body.classList.toggle('kick', false);
+  void document.body.offsetWidth;
+  document.body.classList.toggle('kick', true);
+}
 const fillFrom = (sauce: 'marinara' | 'ranch' | 'mascarpone') => {
   if (ladle.isOpen() || sharpie.isOpen() || boxFocus.isOpen()) return;
   const box = k.cupBox(sauce);
   // Nobody's waiting on it: the cold sauces can be cupped ahead, a few at a time. Marinara is to order.
   if (!box && !k.canSpare(sauce)) return k.say(sauce === 'marinara' ? 'Marinara’s poured to order: get a box out first' : 'That’s plenty made ahead');
+  // One beat of play, right at the pan: a ring fills, you stop it in the gold.
+  if (SAUCE.quick) {
+    const pan = document.querySelector<HTMLElement>(`.sauce-pan.${sauce === 'marinara' ? 'marinara' : 'cold'}`);
+    if (pan && !quickPour.active) quickPour.start(sauce, box, pan.getBoundingClientRect());
+    return;
+  }
   k.fillBox = box;
   // The cold table is to the left of the fryers, the hot table to the right: that's where you turn.
   // All three are made at their table, in the same view.
@@ -440,6 +489,7 @@ function frame(t: number) {
   k.update(dt);
   // The close-up views move on the same clock as everything else.
   ladle.tick(dt);
+  quickPour.update(dt);
   boxFocus.tick(dt);
   // The number of fryers that are on changed (a new shift, a new level, the demo): lay the stage out again.
   if (k.levelDef.slots !== slotsLaid) {
@@ -488,6 +538,7 @@ function frame(t: number) {
   if (grooving) groove.update(dt, k.time);
   hud.groove(grooving || k.phase === 'paused' ? groove.level : 0, groove.silent);
   for (const ev of k.events) {
+    if (ev.type === 'served' && !demo.on && ev.pts > 0) orderUp(ev.pts, ev.quality === 'perfect');
     // The close-up views get built under the count-in, not the first time they're opened.
     if (ev.type === 'shiftStart' && !warmed) {
       warmed = true;
