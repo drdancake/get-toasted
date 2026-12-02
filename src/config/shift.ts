@@ -17,6 +17,8 @@ export const STATION = {
   /** Seconds a cooked basket should hang on the bar to drain before it goes in the salt bowl. Skip it and they're greasy. */
   // (Shorter: Wella, 2026-12-02, dragged a basket over at 2.3 s, got greasy ravs and no idea why.)
   drainSeconds: 1.4,
+  /** A raw basket swiped down by at least this many px goes in the fryer under it, wherever the swipe ends. */
+  swipeDropPx: 18,
   /** Long-way basket footprint in the station view. */
   basketW: 0.9,
   basketD: 2.1,
@@ -427,7 +429,7 @@ export const SAUCE = {
   quick: true,
   /** How long the ring takes to run from empty to overflowing (seconds: two beats), and where overflowing is (the line is `line`). */
   // (Slower, Dan 2026-12-02: "goes too fast... it can even be a little slower... efficient but exquisite". It eases in and out, so the gold comes up slowly.)
-  quickSeconds: 2.3,
+  quickSeconds: 2.0,
   /** Seconds for the ladle and cup to come in and the ladle to come up, before anything runs. */
   quickIntro: 0.42,
   quickMax: 1.12,
@@ -476,7 +478,16 @@ export const SAUCE = {
   /** The fill line on the cup, and the fills that count. */
   line: 0.88,
   // (Wider, 2026-12-02: "wasn't forgiving enough to... nail the fill line".)
-  perfect: [0.79, 1.0] as [number, number],
+  // (The bullseye. Dan, 2026-12-02: "the sweet spot should have a 'fine (a little too much or too little)' and a 'nailed it' target zone like a bullseye".)
+  perfect: [0.855, 0.93] as [number, number],
+  /** Either side of the bullseye: a cup nobody would send back, a little under or a little over. Short of this it wants topping up; past it, it's over. */
+  fine: [0.76, 1.02] as [number, number],
+  /**
+   * A tap doesn't stop the pour dead: it starts easing out, and runs on for this long (seconds) as it does
+   * ("it should basically start easing out when you tap, so you have to tap a little before the sweet spot").
+   * At full flow that's about a tenth of a cup of travel, the same every time, so the lead can be learned.
+   */
+  quickCoast: 0.42,
   /** Stopped short of the gold, the cup waits this long (seconds) for a tap to top it up before it's taken as it is; a top-up runs this fast (fill a second). */
   topUpGrace: 1.3,
   topUpRate: 0.2,

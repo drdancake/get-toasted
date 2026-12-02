@@ -454,6 +454,14 @@ export class StageView {
       if (zone?.kind === 'bowl') ok = k.scene === 'station' && k.toBowl(d.b, d.from.kind === 'hook' ? k.drainedFor(d.b) : 0);
       else if (zone?.kind === 'oil') ok = d.b.ravs.length ? k.placeInOil(d.b, zone.slot) : k.weighDown(d.b, zone.slot) || k.hookOn(d.b, zone.slot);
       else if (zone?.kind === 'bar') ok = k.hookOn(d.b, zone.slot);
+      // A swipe down on a raw basket means "in the fryer", wherever the finger ends up (Dan, 2026-12-02: "I'm pressing and
+      // swiping down on the baskets and expecting them to hit the fryer... it's only going in if I release them in the precise zone").
+      if (!ok && zone?.kind !== 'bowl' && d.b.ravs.length && d.b.ravs.every((r) => r.cooked === 0)) {
+        const down = e.clientY - d.y0;
+        if (down > STATION.swipeDropPx && down > Math.abs(e.clientX - d.x0) * 0.8) {
+          ok = (d.from.kind !== 'oil' && k.placeInOil(d.b, d.from.slot)) || k.slots.some((st, i) => !st.length && k.placeInOil(d.b, i));
+        }
+      }
       if (ok) haptic(14);
       else k.putBack(d.b, d.from);
     };

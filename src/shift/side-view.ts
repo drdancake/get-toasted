@@ -1315,8 +1315,10 @@ export class SideView {
       const cls = `count-tag hand ${want && hold.n === want ? 'hit' : want && hold.n > want ? 'over' : ''}`;
       if (this.handTag.className !== cls) this.handTag.className = cls;
       const sa = this.slingAim(hold);
-      // The number rides beside the pouch, on the side away from the throw, where a thumb doesn't cover it.
-      this.handTag.style.transform = `translate(-50%, -50%) translate(${Math.max(46, Math.min(window.innerWidth - 46, hold.x + (hold.x > window.innerWidth / 2 ? -78 : 78)))}px, ${hold.y - 30}px)`;
+      // The number rides at the reticle once you're aiming, so the count and the target are one glance (Dan, 2026-12-02:
+      // "so the user isn't darting their eyes back and forth"); before that, beside the pouch where a thumb doesn't cover it.
+      if (sa.armed) this.handTag.style.transform = `translate(-50%, -50%) translate(${Math.max(46, Math.min(window.innerWidth - 46, sa.sx))}px, ${sa.sy - 58}px)`;
+      else this.handTag.style.transform = `translate(-50%, -50%) translate(${Math.max(46, Math.min(window.innerWidth - 46, hold.x + (hold.x > window.innerWidth / 2 ? -78 : 78)))}px, ${hold.y - 30}px)`;
       // The Arch stands on the bin you pressed, and the cup is under your finger.
       const g3 = k.freezerGeo;
       if (!this.archUp) {

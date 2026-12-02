@@ -1703,3 +1703,10 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .drain-tag.ringed[hidden] { display: none; }
 /* The bowl's arrow label sits beside the arrow, not centred on it: the bowl is at the left edge and the words were cut off. */
 .guide-arrow.pass::after { left: 16px; top: -58px; transform: none; }
+
+/* ---- 2026-12-02, seventh round ---- */
+/* The pour's target is a bullseye: bright gold for nailed it, inside a paler band for fine. */
+.pour-ring.rig { background:
+    conic-gradient(from 0deg, transparent 0 var(--g0), #ffd23f var(--g0) var(--g1), transparent var(--g1)),
+    conic-gradient(from 0deg, transparent 0 var(--f0), #fff0b8cc var(--f0) var(--f1), transparent var(--f1)),
+    conic-gradient(var(--sauce) var(--p), #2a1d12cc 0); }

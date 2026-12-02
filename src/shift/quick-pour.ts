@@ -61,6 +61,10 @@ export class QuickPour {
   private held: number | null = null;
   private topping = false;
   private tilt = 0;
+  /** How fast it's pouring now (fill a second), and since a tap, how long it's been easing out and from what speed. */
+  private speed = 0;
+  private coast: number | null = null;
+  private coastFrom = 0;
   private tag: HTMLElement | null = null;
   private t = 0;
 
@@ -80,8 +84,14 @@ export class QuickPour {
         if (this.held !== null) {
           this.held = null;
           this.topping = true;
-          this.say('TAP TO STOP');
-        } else this.stop();
+          this.speed = 0;
+          this.say('TAP JUST BEFORE THE GOLD');
+        } else if (this.coast === null && this.age >= SAUCE.quickIntro) {
+          // It doesn't stop dead: it eases out from here.
+          this.coast = 0;
+          this.coastFrom = this.speed;
+          haptic(6);
+        }
       },
       true,
     );
@@ -147,6 +157,8 @@ export class QuickPour {
     this.held = null;
     this.topping = false;
     this.tilt = 0;
+    this.speed = 0;
+    this.coast = null;
     this.since = performance.now();
     this.sauceMat.color.set(COLOR[sauce]);
     this.skinMat.color.set(COLOR[sauce]).offsetHSL(0, 0, 0.07);
@@ -161,6 +173,8 @@ export class QuickPour {
     el.style.setProperty('--sauce', COLOR[sauce]);
     el.style.setProperty('--g0', `${(SAUCE.perfect[0] / max) * 360}deg`);
     el.style.setProperty('--g1', `${(SAUCE.perfect[1] / max) * 360}deg`);
+    el.style.setProperty('--f0', `${(SAUCE.fine[0] / max) * 360}deg`);
+    el.style.setProperty('--f1', `${(SAUCE.fine[1] / max) * 360}deg`);
     el.style.width = el.style.height = `${this.rect.w - 8}px`;
     el.style.margin = '0';
     el.style.left = `${this.rect.x + 4}px`;
@@ -174,7 +188,7 @@ export class QuickPour {
     tag.style.top = `${this.rect.y + this.rect.h - 4}px`;
     this.parent.appendChild(tag);
     this.tag = tag;
-    this.say('TAP TO STOP');
+    this.say('TAP JUST BEFORE THE GOLD');
     haptic(8);
   }
 
@@ -197,33 +211,26 @@ export class QuickPour {
       if (this.held > (this.p >= SAUCE.okMin ? SAUCE.topUpGrace : 5)) this.finish();
       return;
     }
-    if (this.topping) {
-      // A top-up runs gently.
-      this.p = Math.min(SAUCE.quickMax, this.p + SAUCE.topUpRate * dt);
-      this.flow += (0.45 - this.flow) * Math.min(1, dt * 9);
-      el.style.setProperty('--p', `${(this.p / SAUCE.quickMax) * 360}deg`);
-      el.classList.toggle('gold', this.p >= SAUCE.perfect[0] && this.p <= SAUCE.perfect[1]);
-      if (this.p >= SAUCE.quickMax) this.finish();
-      return;
-    }
     this.run += dt;
-    // Slow off the lip, a steady run, and slow again into the gold.
-    const u = clamp01(this.run / SAUCE.quickSeconds);
-    const eased = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
-    const was = this.p;
-    this.p = SAUCE.quickMax * eased;
-    const rate = dt > 0 ? (this.p - was) / dt / (SAUCE.quickMax / SAUCE.quickSeconds) : 0;
-    this.flow += (clamp01(rate / 1.6 + 0.25) - this.flow) * Math.min(1, dt * 9);
+    // It eases in to a steady run (a top-up runs gently); from a tap it eases out, coasting a little further.
+    const full = this.topping ? SAUCE.topUpRate : SAUCE.quickMax / SAUCE.quickSeconds;
+    if (this.coast === null) this.speed += (full - this.speed) * Math.min(1, dt * 4.5);
+    else {
+      this.coast += dt;
+      this.speed = this.coastFrom * (1 - smooth(this.coast / SAUCE.quickCoast));
+    }
+    this.p = Math.min(SAUCE.quickMax, this.p + this.speed * dt);
+    this.flow += (clamp01(this.speed / (SAUCE.quickMax / SAUCE.quickSeconds)) - this.flow) * Math.min(1, dt * 12);
     el.style.setProperty('--p', `${(this.p / SAUCE.quickMax) * 360}deg`);
-    const inGold = this.p >= SAUCE.perfect[0] && this.p <= SAUCE.perfect[1];
-    el.classList.toggle('gold', inGold);
+    el.classList.toggle('gold', this.p >= SAUCE.perfect[0] && this.p <= SAUCE.perfect[1]);
     // It climbs by ear too.
     const st = Math.floor((this.p / SAUCE.quickMax) * 8);
     if (st > this.step) {
       this.step = st;
       sfx.catch(st);
     }
-    if (u >= 1) this.finish();
+    if (this.p >= SAUCE.quickMax) this.finish();
+    else if (this.coast !== null && this.coast >= SAUCE.quickCoast) this.stop();
   }
 
   /** Draw the ladle and cup into the game's canvas, where the ring is. */
@@ -242,7 +249,7 @@ export class QuickPour {
     // The ladle comes up out of the tub full, swings over the cup, and tips; after the stop it rights itself and lifts away.
     const up = outCubic((this.age - 0.08) / (SAUCE.quickIntro - 0.08));
     const back = smooth(this.after / 0.3);
-    const want = this.done ? 0 : this.held !== null ? 0.3 : 0.18 * up + 0.72 * smooth(this.run / 0.45);
+    const want = this.done ? 0 : this.held !== null ? 0.3 : 0.18 * up + 0.72 * smooth(this.run / 0.45) * (0.45 + 0.55 * clamp01(this.flow * 1.4));
     this.tilt += (want - this.tilt) * 0.2;
     const tilt = this.tilt;
     const lx = 0.72 + (1 - up) * 0.5 + back * 0.25;
@@ -265,7 +272,7 @@ export class QuickPour {
     // The stream: thin as it starts, full in the run, thinning to a thread and a last drop.
     const lipX = lx - Math.cos(tilt) * 0.4;
     const lipY = ly - Math.sin(tilt) * 0.4;
-    const pouring = this.flow > 0.03 && this.run > 0.05 && this.held === null;
+    const pouring = this.flow > 0.04 && this.run > 0.05 && this.held === null;
     this.stream.visible = pouring;
     if (pouring) {
       // (It falls from the lip: the first of it takes a moment to reach the cup.)
@@ -299,7 +306,9 @@ export class QuickPour {
   /** A touch while it's running: in the gold or past it, that's the cup. Short of it, it waits to be topped up. */
   private stop() {
     if (!this.el || this.done) return;
-    if (this.p < SAUCE.perfect[0]) {
+    this.coast = null;
+    this.speed = 0;
+    if (this.p < SAUCE.fine[0]) {
       this.held = 0;
       this.topping = false;
       this.say(this.p >= SAUCE.okMin ? 'A LITTLE SHORT · TAP TO TOP UP' : 'TOO SHORT · TAP TO TOP UP');
@@ -320,12 +329,12 @@ export class QuickPour {
     const fill = this.p;
     const perfect = fill >= SAUCE.perfect[0] && fill <= SAUCE.perfect[1];
     const short = fill < SAUCE.okMin;
-    const over = fill > SAUCE.perfect[1];
+    const over = fill > SAUCE.fine[1];
     if (!short) {
       this.k.fillBox = this.box;
       this.k.ladledCup(this.sauce, fill);
     }
-    const word = perfect ? 'PERFECT' : short ? 'SHORT' : over ? 'OVER' : 'OK';
+    const word = perfect ? 'NAILED IT' : short ? 'SHORT' : over ? 'OVER' : fill < SAUCE.perfect[0] ? 'A LITTLE SHY' : 'A LITTLE MUCH';
     el.classList.remove('gold');
     el.classList.add(perfect ? 'hit' : short ? 'miss' : 'ok');
     const label = el.querySelector('b');
