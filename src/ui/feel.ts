@@ -237,6 +237,17 @@ export const drums = {
 };
 
 const sfxRaw = {
+  /** A basket's come up golden: a bright bell, two notes up. */
+  golden: () => {
+    tone(1320, 0.16, 'sine', 0.26);
+    tone(1980, 0.3, 'sine', 0.22, undefined, 0.09);
+    tone(2640, 0.2, 'triangle', 0.08, undefined, 0.09);
+  },
+  /** It's about to go: one hard beep (the game plays these faster and faster). */
+  warn: () => {
+    tone(2600, 0.07, 'square', 0.17);
+    tone(1300, 0.07, 'square', 0.09);
+  },
   /** The freezer: the seal letting go and a breath of cold on the way up; a soft thump coming down. */
   freezerOpen: () => {
     burst(0.07, 900, 1.2, 0.3);

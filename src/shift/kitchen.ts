@@ -1,5 +1,5 @@
 import { PATIENCE, POINTS, VIRAL } from '../config/arcade';
-import { cutletTemp, CUTLET, EARLY_PERFECT, FLAVORS, SHIFT_FLAVORS, type FlavorId } from '../config/flavors';
+import { cutletTemp, CUTLET, FLAVORS, SHIFT_FLAVORS, type FlavorId } from '../config/flavors';
 import { LEVELS } from '../config/levels';
 import { SHIFT } from '../config/shifts';
 import { BEST_SCORE_KEY, FRYERS, SCORING, SLOTS_PER_FRYER } from '../config/game';
@@ -26,6 +26,8 @@ export class Basket extends Container {
   home = 0;
   /** 0 = ravs floating, 1 = flat and submerged (shaken, or weighed down by a basket on top). */
   settle = 0;
+  /** How fast this basket cooks against the standard (nudged a hair at the drop so it comes up golden on a bar line). */
+  pace = 1;
   /** 0 = level, 1 = tipped all the way: past the pour angle the ravs pour out the near corner. */
   tilt = 0;
   pourAcc = 0;
@@ -428,6 +430,8 @@ export class Kitchen {
 
   private nextId = 1;
   private nextTicketAt = 0;
+  /** When the rail ran short: the time its top-up ticket prints (null while it's full enough). */
+  private topUpAt: number | null = null;
   private bagReadyAt: number[] = [];
   private warnedMixed = new Set<Basket>();
   private passEmptyAt: number | null = null;
@@ -989,16 +993,20 @@ export class Kitchen {
   liftFromOil(slot: number): Basket | null {
     // The freezer being open doesn't stop you pulling a basket that's done.
     if (this.phase !== 'playing' || (this.scene !== 'station' && !(this.stage && this.scene === 'freezer'))) return null;
+    // (Pulled just as it came up golden: that's the bonus the wall timer's beep used to give.)
+    const cs = this.cookState(slot);
+    const onGold = cs?.state === 'golden' && cs.frac * 1 < PLATE.onTimeFrac;
     const b = this.slots[slot]?.pop() ?? null;
     if (!b) return null;
     b.slot = null;
+    b.pace = 1;
     // Floaters that never got shaken or weighed down cooked uneven.
     for (const r of b.ravs) if (r.cooked > 0 && b.settle < 1) r.uneven = true;
     if (b.ravs.length && b.ravs.every((r) => r.cooked > 0)) {
       const perfect = b.ravs.every((r) => this.qualityOf(r) === 'perfect' && !r.uneven);
       // Pulled within a couple of seconds of a timer for this flavor going off.
       const f = b.flavor;
-      const onTime = f !== null && f !== 'mixed' && this.timers.some((t, i) => TIMER_CHANNELS[i]?.flavor === f && t.start !== null && ((t.rang && this.time - t.end < PLATE.onTimeWindow) || (!t.rang && t.end - this.time <= EARLY_PERFECT)));
+      const onTime = f !== null && onGold;
       this.events.push({ type: 'pulled', perfect, onTime, count: b.ravs.length });
     }
     this.carrying.push(b);
@@ -2355,7 +2363,7 @@ export class Kitchen {
         if (i < stack.length - 1) b.settle = 1;
         const h = i > 0 && ridingHigh ? heat * STATION.highTopHeat : heat;
         for (const r of b.ravs) {
-          r.cooked += dt * h;
+          r.cooked += dt * h * this.cookRate * b.pace;
           r.fryer = fryer;
         }
       });
@@ -2623,6 +2631,14 @@ export class Kitchen {
     const most = this.prep ? T.prepRail : T.railMax + T.pileMax;
     // (Last call: nothing new prints this close to the end of the shift.)
     const lastCall = !this.prep && this.time >= this.shiftSeconds - SHIFT.lastCall;
+    // Never an empty rail: when it runs short, the next one's already on its way.
+    const short = !lastCall && Number.isFinite(this.nextTicketAt) && this.tickets.length + this.pile.length < T.minUp;
+    if (!short) this.topUpAt = null;
+    else {
+      this.topUpAt ??= this.time + T.minUpDelay;
+      this.nextTicketAt = Math.min(this.nextTicketAt, this.topUpAt);
+    }
+    const toppedUp = short && this.topUpAt !== null && this.time >= this.topUpAt && this.tickets.length + this.pile.length > 0;
     if (!lastCall && this.time >= this.nextTicketAt && this.tickets.length + this.pile.length < most) {
       // Prep holds the ramp at the start of a shift; a real shift gets busier by the minute.
       // Every time the place has gone viral, it's that much busier for good.
@@ -2642,7 +2658,7 @@ export class Kitchen {
         items.push(this.newItem(minutes));
         extra *= T.extraItemFalloff;
       }
-      const life = Math.max(T.lifeMin, T.lifeStart - T.lifeDropPerMinute * minutes) + T.lifePerItem * (items.length - 1);
+      const life = Math.max(T.lifeMin, T.lifeStart - T.lifeDropPerMinute * minutes) + T.lifePerItem * (items.length - 1) + (toppedUp ? T.lifeBacklog : 0);
       this.pile.push({ id: this.nextId++, name: pick(NAMES), items, bornAt: this.time, life });
       this.nextTicketAt =
         this.time + Math.max(T.intervalMin, T.intervalStart - T.intervalDropPerMinute * minutes) * (0.7 + 0.3 * items.length) * (this.viral ? VIRAL.rush : 1);
@@ -2715,7 +2731,7 @@ export class Kitchen {
     const freeSlot = this.slots.some((s) => !s.length);
     for (const b of this.hooked) {
       if (b?.ravs.length && b.ravs.every((r) => r.cooked === 0) && freeSlot) {
-        return { text: `Drop the ${short(b.flavor)} basket in the oil, then hit its timer`, target: 'oil', key: 'drop' };
+        return { text: `Drop the ${short(b.flavor)} basket in the oil`, target: 'oil', key: 'drop' };
       }
     }
     // 5. An order nobody has started: ravs from the freezer.
@@ -2734,9 +2750,46 @@ export class Kitchen {
     const busy = this.slots.some((s) => s.length) || this.hooked.some((b) => b?.ravs.length);
     if (busy) {
       if (this.unboxedItems().length && this.board.length < EXPO.boardMax) return { text: 'Cooking. Set out their boxes: tap a box stack', target: 'expo', key: 'box' };
-      return { text: 'Cooking. Watch your timers', target: null, key: 'cook' };
+      return { text: 'Cooking. Pull each basket when its ring turns gold', target: null, key: 'cook' };
     }
     return { text: this.tickets.length ? 'Look at the tickets' : 'Waiting on tickets', target: null };
+  }
+
+  /** The whole kitchen's cooking speed: 1, or faster as the pulse's tempo climbs. */
+  cookRate = 1;
+
+  /**
+   * Where the basket frying in this slot is in its cook, for the ring on it: how far along (0..1 to
+   * golden), seconds until golden, and once golden how far through the window, then how far through
+   * the last-chance stretch after it. Null if nothing's frying there.
+   */
+  cookState(slot: number): { state: 'cooking' | 'golden' | 'late' | 'ruined'; progress: number; goldenIn: number; frac: number; basket: Basket } | null {
+    const b = this.slots[slot]?.at(-1);
+    if (!b || !b.ravs.length) return null;
+    const rate = (FRYERS[this.fryerOf(slot)]?.heat ?? 1) * this.cookRate * b.pace;
+    let toOpen = -Infinity;
+    let toClose = Infinity;
+    let toFail = Infinity;
+    let progress = 1;
+    let win = 1;
+    let after = 1;
+    for (const r of b.ravs) {
+      const l = landmarks(r.flavor, this.fryerOf(slot));
+      toOpen = Math.max(toOpen, l.windowOpen - r.cooked);
+      progress = Math.min(progress, r.cooked / l.windowOpen);
+      if (l.windowClose - r.cooked < toClose) {
+        toClose = l.windowClose - r.cooked;
+        win = l.windowClose - l.windowOpen;
+      }
+      if (l.fail - r.cooked < toFail) {
+        toFail = l.fail - r.cooked;
+        after = l.fail - l.windowClose;
+      }
+    }
+    if (toFail <= 0) return { state: 'ruined', progress: 1, goldenIn: 0, frac: 1, basket: b };
+    if (toClose <= 0) return { state: 'late', progress: 1, goldenIn: 0, frac: 1 - toFail / after, basket: b };
+    if (toOpen <= 0) return { state: 'golden', progress: 1, goldenIn: 0, frac: 1 - toClose / win, basket: b };
+    return { state: 'cooking', progress: Math.max(0, Math.min(1, progress)), goldenIn: toOpen / rate, frac: 0, basket: b };
   }
 
   qualityOf(r: Rav): Quality {

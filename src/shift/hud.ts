@@ -161,7 +161,7 @@ export class ShiftHud {
       </div>
       <ul class="howto">
         <li><b>Freezer.</b> Tap a bin, catch the ravs in a basket.</li>
-        <li><b>Fryers.</b> Drop it in, hit its timer, pull it golden.</li>
+        <li><b>Fryers.</b> Drop it in. Pull it when the ring turns gold.</li>
         <li><b>Table.</b> Box, name, sauce. Salt and toss. Plate it.</li>
       </ul>
       <div class="start-row">

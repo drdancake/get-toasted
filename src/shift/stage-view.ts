@@ -61,6 +61,9 @@ export class StageView {
   private coach: HTMLElement;
   private freezerBtn: HTMLButtonElement;
   private drainTags: HTMLElement[] = [];
+  /** The cook ring over each fryer slot: how done the basket in it is. */
+  private rings: HTMLElement[] = [];
+  private ringState: string[] = [];
   private bowlLabel: HTMLElement;
   private carryTag: HTMLElement;
 
@@ -87,6 +90,13 @@ export class StageView {
     }
     this.dom = el('div', 'station-ui stage-ui', ui);
     for (let i = 0; i < k.slots.length; i++) this.drainTags.push(el('div', 'drain-tag', this.dom));
+    for (let i = 0; i < k.slots.length; i++) {
+      const ring = el('div', 'cook-ring', this.dom);
+      ring.innerHTML = '<b></b>';
+      ring.hidden = true;
+      this.rings.push(ring);
+      this.ringState.push('');
+    }
     this.bowlLabel = el('div', 'bowl-label', this.dom);
     this.carryTag = el('div', 'carry-tag', this.dom);
     this.carryTag.hidden = true;
@@ -623,6 +633,25 @@ export class StageView {
       tag.className = `drain-tag ${!cooked ? 'raw' : drained ? 'ready' : ''}`;
       const p = this.hangPos(slot, k.hung[slot]?.length ?? 0);
       this.place(tag, p.x, p.y + BASKET.wall + 0.3);
+    });
+    // The cook ring: it fills as the basket fries, turns gold with PULL when it's ready, flashes when it's about to go, and dies with it.
+    this.rings.forEach((ring, slot) => {
+      const c = k.phase === 'playing' || k.phase === 'paused' ? k.cookState(slot) : null;
+      ring.hidden = !c;
+      if (!c) {
+        this.ringState[slot] = '';
+        return;
+      }
+      const word = c.state === 'golden' ? 'PULL' : c.state === 'late' ? '!!' : c.state === 'ruined' ? '✕' : '';
+      const key = `${c.state}`;
+      if (this.ringState[slot] !== key) {
+        this.ringState[slot] = key;
+        ring.className = `cook-ring ${c.state}`;
+        const label = ring.firstElementChild;
+        if (label) label.textContent = word;
+      }
+      ring.style.setProperty('--p', (c.state === 'cooking' ? c.progress : c.state === 'golden' ? 1 - c.frac : c.state === 'late' ? 1 - c.frac : 0).toFixed(3));
+      this.place(ring, (this.slotX[slot] ?? 0) + this.rollX(slot), this.oilY + STAGE.ringLift);
     });
     const d = [...this.drags.values()].find((x) => x.kind === 'carry');
     if (d?.kind === 'carry') {
