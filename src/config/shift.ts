@@ -41,7 +41,8 @@ export const FREEZER = {
    * Pull the plunger back and let go: how far you pull picks the basket, left to right, and the
    * whole lane flies there. This replaces the hand toss (`sling`) while it's on.
    */
-  plunger: true,
+  // (Off, Dan 2026-12-02: "too literal... nothing connected to anything... moves my attention to the wrong part of the screen." One launcher, under the finger: the Arch slingshot, below.)
+  plunger: false,
   /** How far the plunger pulls (px), and the least pull that counts as a launch (0..1). */
   plungerPull: 96,
   plungerMin: 0.1,
@@ -52,13 +53,19 @@ export const FREEZER = {
    * to the basket under it (or onto the floor). A quick tap is still one rav to the basket you're loading.
    */
   sling: true,
+  /**
+   * The Arch slingshot. Everything happens where your finger is: press a bin and a little Gateway Arch
+   * pops up over it with a rubber band; the pouch under your finger swells as ravs pile in. Pull back
+   * and the band stretches; they'll fly the opposite way, this many times as far sideways as you pulled.
+   */
+  slingGain: 2.4,
   /** Seconds between ravs joining the handful while you hold, and the most a hand holds. */
   gatherEvery: 0.242,
   handMax: 12,
   /** A drag shorter than this (px) isn't aiming: the handful goes to the basket you're loading. */
   aimPx: 26,
   /** A handful scatters more the bigger it is (this much more per rav)... */
-  handScatter: 0.16,
+  handScatter: 0.06,
   /** ...and each food flies its own way: how wide it scatters, and how hard it's thrown (1 is a regular rav). Gooeys are heavy and land in a clump; sticks tumble wide; a cutlet sails. */
   flight: {
     beef: { scatter: 1, power: 1 },

@@ -183,6 +183,9 @@ export class SideView {
   /** A handful being gathered and aimed: which bin, how many, since when, and where the finger is. */
   private sling: { bin: number; id: number; n: number; next: number; x0: number; y0: number; x: number; y: number } | null = null;
   private handTag!: HTMLElement;
+  /** The Arch, its rubber band and the pouch under your finger. */
+  private slingFx!: HTMLElement;
+  private slingN = 0;
   /** The shooter lane: which bin's ravs are in it and how many; and the plunger being pulled. */
   private lane = { bin: -1, n: 0 };
   private pull: { id: number; y0: number; power: number; target: number } | null = null;
@@ -240,6 +243,28 @@ export class SideView {
   arriveBin(i: number) {
     if (this.binDrop) this.bags[this.binDrop.i]?.position.setY((this.bags[this.binDrop.i]?.position.y ?? 0) - this.binDrop.off);
     this.binDrop = { i, t: 0, off: 0, landed: false };
+  }
+
+  /**
+   * Where a pull on the sling is aimed: the opposite way, further than you pulled. It looks along
+   * that line for a basket (so the arc ends on one), and it's armed once you've pulled far enough.
+   */
+  private slingAim(s: { x: number; y: number; x0: number; y0: number }) {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const dx = s.x - s.x0;
+    const dy = s.y - s.y0;
+    const sx = Math.max(24, Math.min(W - 24, s.x0 - dx * FREEZER.slingGain));
+    let slot: number | null = null;
+    let sy = H * 0.44;
+    for (let v = 0.3; v <= 0.6 && slot === null; v += 0.02) {
+      const hit = this.slotAt?.(sx, H * v) ?? null;
+      if (hit !== null) {
+        slot = hit;
+        sy = H * (v + 0.05);
+      }
+    }
+    return { sx, sy, slot, armed: Math.hypot(dx, dy) > FREEZER.aimPx };
   }
 
   /** The menu grew: lay the bins out again. */
@@ -423,6 +448,9 @@ export class SideView {
     };
     this.plungerEl.addEventListener('pointerup', fire);
     this.plungerEl.addEventListener('pointercancel', fire);
+    this.slingFx = el('div', 'sling-fx', this.dom);
+    this.slingFx.innerHTML = '<svg><path class="band"/><path class="arch-shadow"/><path class="arch"/><path class="arch-shine"/></svg><div class="pouch"></div><div class="sling-tip"></div>';
+    this.slingFx.hidden = true;
     this.handTag = el('div', 'count-tag hand', this.dom);
     this.handTag.hidden = true;
     for (let i = 0; i < 9; i++) {
@@ -816,16 +844,17 @@ export class SideView {
         this.sling = null;
         const k = this.k;
         this.binOpenUntil[s.bin] = performance.now() + FREEZER.binLidSeconds * 1000;
-        const aiming = Math.hypot(s.x - s.x0, s.y - s.y0) > FREEZER.aimPx;
+        const sa = this.slingAim(s);
+        const aiming = sa.armed;
         let aim: { x: number; y: number } | null = null;
         if (aiming) {
-          // The basket under your finger is the one they're for: it's out and loading. No basket there, and they land where you pointed.
-          const slot = this.slotAt?.(s.x, s.y) ?? null;
+          // The basket the arc ends on is the one they're for: it's out and loading. No basket there, and they land on the floor.
+          const slot = sa.slot;
           const there = slot === null ? null : (k.hands.find((b) => b.home === slot) ?? k.takeFromBar(slot, 0, 0));
           if (there) {
             k.activeHand = there;
             aim = { x: there.x, y: there.y + 0.72 };
-          } else aim = this.worldAt(s.x / window.innerWidth, s.y / window.innerHeight);
+          } else aim = this.worldAt(sa.sx / window.innerWidth, sa.sy / window.innerHeight);
         } else if (!k.hands.length) {
           for (let sl = 0; sl < k.slots.length && !k.hands.length; sl++) {
             const nb = k.takeFromBar(sl, 0, 0);
@@ -1191,16 +1220,49 @@ export class SideView {
       if (this.handTag.textContent !== text) this.handTag.textContent = text;
       const cls = `count-tag hand ${want && hold.n === want ? 'hit' : want && hold.n > want ? 'over' : ''}`;
       if (this.handTag.className !== cls) this.handTag.className = cls;
-      this.handTag.style.transform = `translate(-50%, -50%) translate(${hold.x}px, ${hold.y - 74}px)`;
-      if (Math.hypot(hold.x - hold.x0, hold.y - hold.y0) > FREEZER.aimPx) {
+      const sa = this.slingAim(hold);
+      // The number rides beside the pouch, on the side away from the throw, where a thumb doesn't cover it.
+      this.handTag.style.transform = `translate(-50%, -50%) translate(${Math.max(46, Math.min(window.innerWidth - 46, hold.x + (hold.x > window.innerWidth / 2 ? -78 : 78)))}px, ${hold.y - 30}px)`;
+      // The Arch stands where you pressed; the band runs from its feet to the pouch under your finger.
+      const ax = hold.x0;
+      const ay = hold.y0 - 6;
+      const paths = this.slingFx.querySelectorAll('path');
+      const arch = `M ${ax - 46} ${ay} C ${ax - 40} ${ay - 150}, ${ax + 40} ${ay - 150}, ${ax + 46} ${ay}`;
+      paths[0]?.setAttribute('d', `M ${ax - 46} ${ay - 4} L ${hold.x} ${hold.y} L ${ax + 46} ${ay - 4}`);
+      paths[1]?.setAttribute('d', arch);
+      paths[2]?.setAttribute('d', arch);
+      paths[3]?.setAttribute('d', arch);
+      const pouch = this.slingFx.children[1] as HTMLElement | undefined;
+      const tip = this.slingFx.children[2] as HTMLElement | undefined;
+      if (pouch) {
+        const size = 62 + Math.min(12, hold.n) * 5;
+        pouch.style.width = pouch.style.height = `${size}px`;
+        pouch.style.transform = `translate(-50%, -50%) translate(${hold.x}px, ${hold.y}px)`;
+        pouch.classList.toggle('hit', !!want && hold.n === want);
+        pouch.classList.toggle('over', !!want && hold.n > want);
+        if (this.slingN !== hold.n) {
+          this.slingN = hold.n;
+          pouch.classList.remove('swell');
+          void pouch.offsetWidth;
+          pouch.classList.add('swell');
+        }
+      }
+      if (tip) {
+        const text = sa.armed ? (sa.slot === null ? 'NO BASKET THERE' : 'LET GO!') : 'PULL BACK TO AIM';
+        if (tip.textContent !== text) tip.textContent = text;
+        tip.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, ax))}px`;
+        tip.style.top = `${ay - 150}px`;
+        tip.classList.toggle('go', sa.armed && sa.slot !== null);
+      }
+      if (sa.armed) {
         // The arc: from the bin, up as high as they fly, down to the finger.
         const g = k.freezerGeo;
         const x0 = g.bagX[hold.bin] ?? 0;
         const y0 = (g.bagYs?.[hold.bin] ?? g.bagY) + 0.8;
         const vy = Math.sqrt(2 * 22 * Math.max(1, (g.topY - g.bagY) * STAGE.hopTo));
-        const to = this.worldAt(hold.x / window.innerWidth, hold.y / window.innerHeight);
+        const to = this.worldAt(sa.sx / window.innerWidth, sa.sy / window.innerHeight);
         const tt = (vy + Math.sqrt(Math.max(0, vy * vy - 2 * 22 * (to.y - y0)))) / 22;
-        const over = (this.slotAt?.(hold.x, hold.y) ?? null) !== null;
+        const over = sa.slot !== null;
         for (const d of this.aimDots) {
           const f = (dots + 1) / this.aimDots.length;
           const t = tt * f;
@@ -1213,6 +1275,7 @@ export class SideView {
         }
       }
     }
+    if (this.slingFx.hidden === !!hold) this.slingFx.hidden = !hold;
     for (let i = dots; i < this.aimDots.length; i++) {
       const d = this.aimDots[i];
       if (d && !d.hidden) d.hidden = true;
