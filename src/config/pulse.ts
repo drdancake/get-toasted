@@ -58,6 +58,32 @@ export const PULSE = {
   /** The low tom that plays the bass line while anything is frying (sixteenth: Hz). */
   bass: { 2: 55, 6: 55, 10: 65, 14: 49 } as Record<number, number>,
 
+  /**
+   * The band (Dan, 2026-12-02: "more jaunty and syncopated. Make it jazzy... the rhythm bonus should come in the
+   * form of groovier instruments coming in, like there's a soul band jamming... take inspiration from Nobuo
+   * Uematsu"). This replaces "percussion only". The rhythm section (drums and bass) plays the whole shift, swung.
+   * The groove meter brings in the electric piano, then the horns; a run of on-beat actions brings in the organ,
+   * then the vibes. Each basket in the oil still adds its own percussion.
+   */
+  band: true,
+  /** How late the off-beat eighths land, as a fraction of a beat (0 is straight, 0.17 is a triplet shuffle). */
+  swing: 0.15,
+  /** The tune, a bar per row: the bass's root and the chord over it (notes as MIDI numbers, 60 = middle C). Eight bars, F major, a turnaround at the end. */
+  chart: [
+    { root: 41, chord: [57, 60, 62, 67] },
+    { root: 46, chord: [56, 60, 62, 65] },
+    { root: 41, chord: [57, 60, 62, 67] },
+    { root: 43, chord: [58, 62, 65, 69] },
+    { root: 38, chord: [57, 60, 65, 69] },
+    { root: 43, chord: [59, 62, 65, 69] },
+    { root: 43, chord: [58, 62, 65, 70] },
+    { root: 36, chord: [58, 62, 64, 69] },
+  ] as { root: number; chord: number[] }[],
+  /** When each instrument joins: the groove meter for the piano and the horns, the run of on-beat actions for the organ and the vibes. */
+  join: { keys: 0.15, horns: 0.45, organ: 4, vibes: 8 },
+  /** Their levels against the drums. */
+  mix: { bass: 0.5, keys: 0.2, horns: 0.17, organ: 0.1, vibes: 0.2 },
+
   /** How much the picture brightens on a beat, and the glow round the screen's edge (0..1). */
   pump: 0.07,
   glow: 0.55,

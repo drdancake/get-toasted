@@ -354,7 +354,7 @@ export class BoxFocus {
     box.sauces.forEach((s, i) => {
       const at = cupAt[i];
       if (!at) return;
-      const m = cupModel(s, Math.min(0.27, cell * 0.42), big);
+      const m = cupModel(s, Math.min(0.4, cell * 0.52), big);
       const p = pos(at[0], at[1]);
       m.position.set(p.x, 0.08, p.z);
       group.add(m);

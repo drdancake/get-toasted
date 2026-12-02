@@ -554,6 +554,13 @@ function frame(t: number) {
   hud.groove(grooving || k.phase === 'paused' ? groove.level : 0, groove.silent);
   for (const ev of k.events) {
     if (ev.type === 'served' && !demo.on && ev.pts > 0) orderUp(ev.pts, ev.quality === 'perfect');
+    // The dump: a thump, and the word for it.
+    if (ev.type === 'dump' && !demo.on) {
+      sfx.dump();
+      haptic(28);
+      const sp = side.project(k.bowl.x, k.bowl.top + 0.6);
+      popWord('FWUMP!', 'plain', sp.x, sp.y);
+    }
     // A rav that's lost is marked where it was lost (Wella: one "just went missing and it was unclear where").
     if (ev.type === 'waste' && !demo.on && ev.x !== undefined && ev.y !== undefined) {
       const sp = side.project(ev.x, ev.y);

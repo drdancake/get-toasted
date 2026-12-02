@@ -213,6 +213,101 @@ export const perc = quantized(percRaw);
 export const rawPerc = percRaw;
 export const synth = { tone, burst };
 
+/**
+ * The band's pitched instruments, synthesized: an upright-ish bass, an electric piano, a horn section,
+ * a drawbar organ and a vibraphone. `midi` is the note (60 is middle C); they play exactly when asked.
+ */
+export function bandNote(kind: 'bass' | 'keys' | 'horn' | 'organ' | 'vibes', midi: number, dur: number, vol: number, delay = 0) {
+  if (!ctx || !master || vol <= 0.003) return;
+  const ac = ctx;
+  const t = ac.currentTime + delay;
+  const f = 440 * 2 ** ((midi - 69) / 12);
+  const out = ac.createGain();
+  out.connect(master);
+  const osc = (type: OscillatorType, freq: number, gain: number, to: AudioNode, detune = 0) => {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    o.detune.value = detune;
+    g.gain.value = gain;
+    o.connect(g).connect(to);
+    o.start(t);
+    o.stop(t + dur + 0.6);
+    return o;
+  };
+  const env = out.gain;
+  env.setValueAtTime(0.0001, t);
+  if (kind === 'bass') {
+    // Round and plucked: a triangle with a little sine an octave down, through a low-pass that closes as it rings.
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(900, t);
+    lp.frequency.exponentialRampToValueAtTime(260, t + dur);
+    lp.connect(out);
+    osc('triangle', f, 1, lp);
+    osc('sine', f / 2, 0.5, lp);
+    env.exponentialRampToValueAtTime(vol, t + 0.012);
+    env.exponentialRampToValueAtTime(vol * 0.5, t + dur * 0.6);
+    env.exponentialRampToValueAtTime(0.0001, t + dur + 0.08);
+  } else if (kind === 'keys') {
+    // Electric piano: a bell on the attack over a soft body, with a slow wobble.
+    const trem = ac.createGain();
+    trem.gain.value = 1;
+    trem.connect(out);
+    const l = ac.createOscillator();
+    const lg = ac.createGain();
+    l.frequency.value = 5.2;
+    lg.gain.value = 0.12;
+    l.connect(lg).connect(trem.gain);
+    l.start(t);
+    l.stop(t + dur + 0.6);
+    osc('sine', f, 1, trem);
+    osc('sine', f * 2, 0.22, trem, 4);
+    const bell = ac.createGain();
+    bell.gain.setValueAtTime(0.5, t);
+    bell.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+    bell.connect(trem);
+    osc('sine', f * 7, 1, bell);
+    env.exponentialRampToValueAtTime(vol, t + 0.006);
+    env.exponentialRampToValueAtTime(vol * 0.35, t + Math.min(dur, 0.3));
+    env.exponentialRampToValueAtTime(0.0001, t + dur + 0.25);
+  } else if (kind === 'horn') {
+    // Brass: two saws a hair apart, the filter opening with the breath and closing on the tail.
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.Q.value = 2.5;
+    lp.frequency.setValueAtTime(500, t);
+    lp.frequency.exponentialRampToValueAtTime(2600, t + 0.05);
+    lp.frequency.exponentialRampToValueAtTime(1100, t + dur);
+    lp.connect(out);
+    osc('sawtooth', f, 0.5, lp, -6);
+    osc('sawtooth', f, 0.5, lp, 7);
+    env.exponentialRampToValueAtTime(vol, t + 0.03);
+    env.setValueAtTime(vol, t + Math.max(0.03, dur - 0.04));
+    env.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+  } else if (kind === 'organ') {
+    // Drawbars: the note, its octave and the fifth above that, with a little vibrato.
+    const v = ac.createOscillator();
+    const vg = ac.createGain();
+    v.frequency.value = 6.3;
+    vg.gain.value = f * 0.006;
+    v.connect(vg);
+    v.start(t);
+    v.stop(t + dur + 0.6);
+    for (const [m, g] of [[1, 0.6], [2, 0.35], [3, 0.22]] as [number, number][]) vg.connect(osc('sine', f * m, g, out).frequency);
+    env.exponentialRampToValueAtTime(vol, t + 0.06);
+    env.setValueAtTime(vol, t + Math.max(0.06, dur - 0.08));
+    env.exponentialRampToValueAtTime(0.0001, t + dur + 0.12);
+  } else {
+    // Vibraphone: a pure bar with a high partial that dies at once, ringing on.
+    osc('sine', f, 1, out);
+    osc('sine', f * 4, 0.18, out);
+    env.exponentialRampToValueAtTime(vol, t + 0.004);
+    env.exponentialRampToValueAtTime(0.0001, t + dur + 0.5);
+  }
+}
+
 /** Roughly where each tuned recording sits, in Hz: asking for that pitch plays it as recorded. */
 const KIT_PITCH = { tom: 110, conga: 250, block: 1000 };
 
@@ -237,6 +332,14 @@ export const drums = {
 };
 
 const sfxRaw = {
+  /** A basket upended into the steel bowl: the thump of the lot landing, the clatter after, and the bowl ringing. */
+  dump: () => {
+    tone(150, 0.22, 'sine', 0.5, 52);
+    burst(0.16, 420, 0.9, 0.5, 140);
+    for (let i = 0; i < 7; i++) tone(900 + Math.random() * 700, 0.03, 'triangle', 0.16, 500, 0.05 + i * 0.028 + Math.random() * 0.02);
+    tone(2350, 0.5, 'sine', 0.07, 2300, 0.03);
+    tone(3520, 0.35, 'sine', 0.035, 3480, 0.03);
+  },
   /** A basket's come up golden: a bright bell, two notes up. */
   golden: () => {
     tone(1320, 0.16, 'sine', 0.26);

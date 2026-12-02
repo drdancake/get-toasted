@@ -1212,10 +1212,13 @@ export class Kitchen {
         const j = n + i;
         r.state = 'in';
         r.lx = ((j % 4) - 1.5) * this.bowl.w * 0.17 + (Math.random() - 0.5) * 0.08;
-        r.ly = 0.3 + Math.floor(j / 4) * 0.2;
-        r.lvx = r.lvy = 0;
+        // (Dumped: they come down from above the rim all at once, the way you'd upend a basket.)
+        r.ly = 1.5 + Math.floor(i / 4) * 0.28 + Math.random() * 0.2;
+        r.lvx = (Math.random() - 0.5) * 0.6;
+        r.lvy = -3;
         this.bowl.ravs.push(r);
       });
+      this.events.push({ type: 'dump', count: b.ravs.length });
       b.ravs = [];
       this.hang(b);
       this.enterPass(null);
@@ -1580,6 +1583,29 @@ export class Kitchen {
   pickable(x: number, y: number) {
     const c = this.bowl;
     return c.ravs.some((r) => Math.hypot(c.x + r.lx * 0.7 - x, c.y + r.ly - y) < PLATE.pickRadius);
+  }
+
+  /** Out of the salt bowl into a box, n at a time (the ones nearest the lip first). */
+  scoopToBox(box: Box, n: number) {
+    let moved = 0;
+    while (moved < n && this.bowl.ravs.length) {
+      const r = this.bowl.ravs.reduce((p, c) => (c.lx < p.lx ? c : p));
+      this.bowl.ravs.splice(this.bowl.ravs.indexOf(r), 1);
+      this.saltCheck(r);
+      r.state = 'in';
+      box.ravs.push(r);
+      this.poured++;
+      this.events.push({ type: 'pourIn', boxId: box.id, flavor: r.flavor, from: 'bowl' });
+      moved++;
+    }
+    if (moved) this.boxProgress(box);
+    return moved;
+  }
+
+  /** How many more this box wants. */
+  boxNeed(box: Box) {
+    const ref = this.itemFor(box);
+    return ref ? Math.max(0, ref.item.size - box.ravs.length) : 0;
   }
 
   /** Shakes of salt on what's in the bowl now. */

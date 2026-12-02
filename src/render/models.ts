@@ -841,14 +841,16 @@ export function cupModel(sauce: string, r = 0.17, big = true) {
     ? new THREE.MeshStandardMaterial({ color: '#1b1b1d', roughness: 0.5, flatShading: true })
     : new THREE.MeshStandardMaterial({ color: SAUCE_COLORS[sauce] ?? '#c8341d', roughness: 0.25, flatShading: true, transparent: true, opacity: 0.85 });
   if (!big) r *= 0.78;
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.8, r * 0.95, 10), shell);
-  body.position.y = r * 0.48;
+  // (A two-ounce ramekin: wider than it's tall, black, with a clear lid. Dan, 2026-12-02: "they look like thimbles".)
+  const tall = big ? 0.72 : 0.95;
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.8, r * tall, 18), shell);
+  body.position.y = r * tall * 0.5;
   g.add(body);
   const top = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.92, r * 0.92, 0.02, 10), new THREE.MeshStandardMaterial({ color: SAUCE_COLORS[sauce] ?? '#c8341d', roughness: 0.4, flatShading: true, emissive: SAUCE_COLORS[sauce] ?? '#c8341d', emissiveIntensity: 0.25 }));
-  top.position.y = r * 0.9;
+  top.position.y = r * tall * 0.94;
   g.add(top);
   const lid = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.04, r * 1.04, 0.025, 10), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.1, transparent: true, opacity: 0.35 }));
-  lid.position.y = r * 1.0;
+  lid.position.y = r * tall * 1.04;
   g.add(lid);
   return g;
 }
@@ -959,7 +961,7 @@ export function clamshellModel(w: number, wall: number, depth = 1.1, opts: Clams
   // nothing in it. Filled, it's the sauce's color under a lid. You can tell from across the room.
   const cups = opts.cups ?? [];
   const slots = Math.max(cups.length, opts.cupSlots ?? 0);
-  const cr = Math.min(0.36, w * 0.19);
+  const cr = Math.min(0.5, w * 0.245);
   for (let i = 0; i < slots; i++) {
     const s = cups[i];
     const cup = s ? cupModel(s, cr, opts.bigCups ?? true) : emptyCupModel(cr);

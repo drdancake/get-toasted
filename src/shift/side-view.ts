@@ -191,6 +191,9 @@ export class SideView {
   private archUp = false;
   /** The ghost hand that shows the slingshot move, until you've thrown a handful yourself this run. */
   private coachEl!: HTMLElement;
+  /** A handful being pulled out of the salt bowl for a box: the finger, the count, and the box it's for. */
+  private scoop: { id: number; x0: number; y0: number; x: number; y: number; n: number; box: Box | null } | null = null;
+  private scoopTag!: HTMLElement;
   /** At the bowl: the arrow over the shaker, then the bowl. */
   private passArrow!: HTMLElement;
   private slingLearned = false;
@@ -262,28 +265,23 @@ export class SideView {
     const H = window.innerHeight;
     const dx = s.x - s.x0;
     const dy = s.y - s.y0;
-    const sx = Math.max(24, Math.min(W - 24, s.x0 - dx * FREEZER.slingGain));
-    // It goes to the nearest basket that can take them on that side: you choose a side, you don't thread a needle.
+    const dist = Math.hypot(dx, dy) || 1;
+    const sx = Math.max(24, Math.min(W - 24, s.x0 - (dx / dist) * FREEZER.slingReach));
     const k = this.k;
     const canLoad = (sl: number) => k.hands.some((b) => b.home === sl) || (k.hung[sl]?.length ?? 0) > 0 || (!!k.hooked[sl] && (k.hooked[sl]?.ravs.every((r) => r.cooked <= FREEZER.topUpMax) ?? false));
     let slot: number | null = null;
     let sy = H * 0.44;
-    let best = Infinity;
-    let ax = sx;
-    for (let x = 16; x <= W - 16; x += 22) {
-      for (let v = 0.3; v <= 0.6; v += 0.05) {
-        const hit = this.slotAt?.(x, H * v) ?? null;
-        if (hit === null || !canLoad(hit)) continue;
-        if (Math.abs(x - sx) < best) {
-          best = Math.abs(x - sx);
+    // A basket right where it's pointing, or a thumb's width either side, catches it.
+    for (const off of [0, -FREEZER.slingMagnet / 2, FREEZER.slingMagnet / 2, -FREEZER.slingMagnet, FREEZER.slingMagnet]) {
+      for (let v = 0.3; v <= 0.6 && slot === null; v += 0.03) {
+        const hit = this.slotAt?.(sx + off, H * v) ?? null;
+        if (hit !== null && canLoad(hit)) {
           slot = hit;
           sy = H * (v + 0.05);
-          ax = x;
         }
-        break;
       }
+      if (slot !== null) break;
     }
-    if (slot !== null) return { sx: ax, sy, slot, armed: Math.hypot(dx, dy) > FREEZER.aimPx };
     return { sx, sy, slot, armed: Math.hypot(dx, dy) > FREEZER.aimPx };
   }
 
@@ -485,6 +483,8 @@ export class SideView {
     this.plungerEl.addEventListener('pointercancel', fire);
     this.passArrow = el('div', 'guide-arrow pass', this.dom);
     this.passArrow.hidden = true;
+    this.scoopTag = el('div', 'count-tag hand', this.dom);
+    this.scoopTag.hidden = true;
     this.coachEl = el('div', 'sling-coach', this.dom);
     this.coachEl.innerHTML = '<i></i><b></b><u>PRESS · PULL BACK FOR MORE · LET GO</u>';
     this.coachEl.hidden = true;
@@ -833,6 +833,11 @@ export class SideView {
         this.sling.y = e.clientY;
         return;
       }
+      if (this.scoop?.id === e.pointerId) {
+        this.scoop.x = e.clientX;
+        this.scoop.y = e.clientY;
+        return;
+      }
       const g = this.grips.get(e.pointerId);
       if (!g) return;
       const p = this.worldAt(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
@@ -879,6 +884,18 @@ export class SideView {
     });
     const end = (e: PointerEvent) => {
       if (this.stream?.id === e.pointerId) this.stream = null;
+      if (this.scoop?.id === e.pointerId) {
+        const sc = this.scoop;
+        this.scoop = null;
+        this.hoverBox?.(null);
+        if (sc.box && Math.hypot(sc.x - sc.x0, sc.y - sc.y0) > FREEZER.aimPx) {
+          if (this.k.scoopToBox(sc.box, sc.n)) {
+            sfx.toss();
+            haptic(10 + sc.n);
+          }
+        } else this.k.say('Press the bowl and pull back: further for more. They go to the box across from your pull');
+        return;
+      }
       if (this.sling?.id === e.pointerId) {
         const s = this.sling;
         this.sling = null;
@@ -1057,6 +1074,13 @@ export class SideView {
       k.shaker.held = true;
       this.grips.set(id, { kind: 'shaker', dx: k.shaker.x - x, dy: k.shaker.y - y, lastY: k.shaker.y, dir: 0, turnY: k.shaker.y, moved: false });
       haptic(5);
+      return;
+    }
+    // Salted and tossed: a press on the bowl is a hand going in for some. Pull back for how many; they go to the box across from the pull.
+    if (PLATE.scoop && k.bowl.ravs.length && k.bowlReady() && k.bowlAt(x, y) && !k.hands.some((b) => b.ravs.length)) {
+      const sp = this.project(x, y);
+      this.scoop = { id, x0: sp.x, y0: sp.y, x: sp.x, y: sp.y, n: 1, box: null };
+      haptic(6);
       return;
     }
     // Until the bowl is salted and tossed, a touch on it is for the bowl. After that, touch a rav and
@@ -1379,7 +1403,10 @@ export class SideView {
     }
     // At the bowl: salt it (the arrow's on the shaker), then toss it (the arrow's on the bowl).
     let passAt: { x: number; y: number; word: string } | null = null;
-    if (k.scene === 'pass' && k.phase === 'playing' && k.bowl.ravs.length && !k.hands.some((b) => b.ravs.length) && !k.bowlReady() && !document.body.classList.contains('box-focusing')) {
+    if (k.scene === 'pass' && k.phase === 'playing' && k.bowl.ravs.length && !k.hands.some((b) => b.ravs.length) && k.bowlReady() && PLATE.scoop && !this.scoop && !document.body.classList.contains('box-focusing')) {
+      const sp = this.project(k.bowl.x, k.bowl.top + 1.0);
+      passAt = { x: sp.x, y: sp.y, word: 'PRESS · PULL BACK' };
+    } else if (k.scene === 'pass' && k.phase === 'playing' && k.bowl.ravs.length && !k.hands.some((b) => b.ravs.length) && !k.bowlReady() && !document.body.classList.contains('box-focusing')) {
       if (!k.bowl.ravs.some((r) => r.salted) && k.saltCount < 1) {
         const sp = this.project(k.shaker.x, k.shaker.y + 1.5);
         passAt = { x: sp.x, y: sp.y, word: 'TAP: SALT' };
@@ -1392,6 +1419,63 @@ export class SideView {
     if (passAt) {
       this.passArrow.style.transform = `translate(${passAt.x}px, ${passAt.y}px)`;
       if (this.passArrow.dataset.word !== passAt.word) this.passArrow.dataset.word = passAt.word;
+    }
+    // The handful out of the bowl: the count is the pull (the slingshot's own distances), and the box is the one across from it.
+    const sc = this.scoop;
+    if (sc && (k.scene !== 'pass' || k.phase !== 'playing' || !k.bowl.ravs.length)) this.scoop = null;
+    const sco = this.scoop;
+    if (this.scoopTag.hidden === !!sco) this.scoopTag.hidden = !sco;
+    if (sco) {
+      const dx = sco.x - sco.x0;
+      const dy = sco.y - sco.y0;
+      const dist = Math.hypot(dx, dy);
+      const up = Math.min(k.bowl.ravs.length, this.pullCount(dist - FREEZER.pullSticky));
+      const down = Math.min(k.bowl.ravs.length, this.pullCount(dist + FREEZER.pullSticky));
+      const n = up > sco.n ? up : down < sco.n ? down : Math.min(sco.n, k.bowl.ravs.length);
+      // The box across from the pull: the one whose direction from the bowl is closest to straight opposite.
+      let best: Box | null = null;
+      let bestDot = -2;
+      let target = { x: sco.x0, y: sco.y0 };
+      if (dist > FREEZER.aimPx) {
+        for (const bx of k.board) {
+          if (bx.mode !== 'ready' || !bx.prepped) continue;
+          const r = this.boxRect?.(bx.id);
+          if (!r) continue;
+          const bxX = r.left + r.width / 2 - sco.x0;
+          const bxY = r.top + r.height / 2 - sco.y0;
+          const dot = (-dx * bxX - dy * bxY) / (dist * (Math.hypot(bxX, bxY) || 1));
+          if (dot > bestDot) {
+            bestDot = dot;
+            best = bx;
+            target = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          }
+        }
+        if (bestDot < 0.35) best = null;
+      }
+      if (best !== sco.box) {
+        sco.box = best;
+        this.hoverBox?.(best);
+      }
+      if (n !== sco.n) {
+        sco.n = n;
+        sfx.catch(n);
+        haptic(best && n === k.boxNeed(best) ? 14 : 4);
+      }
+      const want = best ? k.boxNeed(best) : 0;
+      const text = String(sco.n);
+      if (this.scoopTag.textContent !== text) this.scoopTag.textContent = text;
+      const cls = `count-tag hand ${want && sco.n === want ? 'hit' : want && sco.n > want ? 'over' : ''}`;
+      if (this.scoopTag.className !== cls) this.scoopTag.className = cls;
+      this.scoopTag.style.transform = `translate(-50%, -50%) translate(${Math.max(46, Math.min(window.innerWidth - 46, sco.x + (sco.x > window.innerWidth / 2 ? -74 : 74)))}px, ${sco.y - 30}px)`;
+      // A line of dots from the bowl to that box.
+      this.aimDots.forEach((d, i) => {
+        d.hidden = !best;
+        if (!best) return;
+        const f = (i + 1) / this.aimDots.length;
+        const hop = Math.sin(f * Math.PI) * 46;
+        d.className = `aim-dot on${i === this.aimDots.length - 1 ? ' end' : ''}`;
+        d.style.transform = `translate(-50%, -50%) translate(${sco.x0 + (target.x - sco.x0) * f}px, ${sco.y0 + (target.y - sco.y0) * f - hop}px)`;
+      });
     }
     // The NEED bar: flavor chips counting down as you catch.
     this.needBar.hidden = k.scene !== 'freezer';
