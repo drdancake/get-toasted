@@ -102,6 +102,8 @@ export const FREEZER = {
  * fractions of the screen from the top.
  */
 export const STAGE = {
+  /** How far above the oil the cook ring floats over its basket (world units). */
+  ringLift: 1.3,
   /** World units across the screen (wider than the classic view, so four baskets fit side by side). */
   worldWidth: 8.6,
   /** The bar the baskets hang from, the oil's surface, and the table top. */
@@ -165,8 +167,16 @@ export const PASS = {
  * two tickets deep was already panic). Slower to start, a gentler ramp, more time per ticket.
  */
 export const SHIFT_TICKETS = {
-  /** Seconds before the first ticket prints: time to look around. */
-  firstArrival: 5,
+  /** Seconds before the first ticket prints. (Was 5: an arcade game doesn't open on a pause.) */
+  firstArrival: 1.2,
+  /**
+   * There's always a next thing: with fewer than this many tickets up, another prints this many seconds later,
+   * whatever the clock says. One printed that way gets this much longer before the guest gives up, so a
+   * ticket waiting its turn is something to do next, not something already going wrong.
+   */
+  minUp: 2,
+  minUpDelay: 2.5,
+  lifeBacklog: 70,
   /** The first this-many tickets are easy: one item, one flavor, the small size. */
   // (Only the very first ticket of a run is a gimme now: a shift is five or six tickets, so three easy ones was most of it.)
   warmupTickets: 1,
@@ -282,6 +292,8 @@ export const PLATE = {
   pickRadius: 0.32,
   /** Pull a basket within this many seconds of its timer going off and it's ON THE BEEP. */
   onTimeWindow: 2.5,
+  /** Pulled within this much of the golden window's start (0..1 of the window) is "on the gold": the bonus the wall timer's beep used to give. */
+  onTimeFrac: 0.4,
   /** The bowl and boxes only shed ravs over the rim when moving faster than this (a hard toss). */
   spillSpeed: 3,
   /** Boxes the metal table shows at once. */

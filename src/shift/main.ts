@@ -1,6 +1,6 @@
 import { LEVELS } from '../config/levels';
 import * as THREE from 'three';
-import { haptic, rawPerc, setQuantize, unlockAudio } from '../ui/feel';
+import { haptic, rawPerc, setQuantize, sfx, unlockAudio } from '../ui/feel';
 import { Cabinet } from './cabinet';
 import { ShiftHud } from './hud';
 import { Kitchen, SAUCE_FOR } from './kitchen';
@@ -66,7 +66,7 @@ const beat = new Beat();
 const groove = new Groove();
 // The pulse: the kitchen keeps time (see config/pulse.ts). Every sound effect goes on its grid; an alarm goes on the beat.
 const pulse = new Pulse();
-setQuantize((name) => (pulse.running ? pulse.toGrid(name === 'alarm' ? 1 : 4) : 0));
+setQuantize((name) => (pulse.running ? pulse.toGrid(name === 'alarm' || name === 'golden' ? 1 : name === 'warn' ? 2 : 4) : 0));
 // Where the last touch was, for the ring that answers an on-beat action.
 const lastTouch = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 window.addEventListener('pointerdown', (e) => ((lastTouch.x = e.clientX), (lastTouch.y = e.clientY)), true);
@@ -213,7 +213,10 @@ function nudge(now: number) {
   const ahead = (['marinara', 'ranch', 'mascarpone'] as const).find((s) => k.flavorsNow().some((f) => SAUCE_FOR[f] === s) && k.canSpare(s));
   // And only in a real lull: nothing ringing or about to, nothing draining, nothing in the bowl, no order still to start.
   const lull =
-    !k.timers.some((t) => t.start !== null && (t.rang || t.end - k.time < NUDGE.quiet)) &&
+    !k.slots.some((_, i) => {
+      const c = k.cookState(i);
+      return !!c && (c.state !== 'cooking' || c.goldenIn < NUDGE.quiet);
+    }) &&
     !k.hooked.some((b) => b?.ravs.length) &&
     !k.bowl.ravs.length &&
     !k.board.some((b) => b.ravs.length) &&
@@ -381,11 +384,26 @@ let expoRoot: HTMLElement | null = null;
 let beepDue = false;
 let slotsLaid = -1;
 let pulseAt = 0;
-/** How much to add to a timer with this long left so it ends on a beat (seconds, within half a beat either way). */
-function snapToBeat(left: number) {
-  const spb = 60 / pulse.bpm;
-  const over = (left + (spb - pulse.toGrid(1))) % spb;
-  return over < spb / 2 ? -over : spb - over;
+/** What each fryer slot's basket was doing last frame, and when its warning next beeps. */
+const cookWas: string[] = [];
+const warnAt: number[] = [];
+/** The ring's sounds: a bell when a basket comes up golden, beeps that close in as it's about to go, and the end. */
+function cookSounds(now: number) {
+  k.slots.forEach((_, i) => {
+    const c = k.phase === 'playing' ? k.cookState(i) : null;
+    const state = c?.state ?? '';
+    if (state !== cookWas[i]) {
+      if (state === 'golden' && cookWas[i] === 'cooking') sfx.golden();
+      if (state === 'ruined' && cookWas[i] === 'late') sfx.reject();
+      cookWas[i] = state;
+      warnAt[i] = 0;
+    }
+    // The last half of the golden window ticks; past it, the beeps close in.
+    if (c && ((state === 'golden' && c.frac > 0.5) || state === 'late') && now >= (warnAt[i] ?? 0)) {
+      sfx.warn();
+      warnAt[i] = now + (state === 'late' ? 0.42 - 0.3 * c.frac : 0.95);
+    }
+  });
 }
 /** The ring that answers an on-beat action, where the finger was. */
 function onBeatRing(run: number) {
@@ -438,14 +456,18 @@ function frame(t: number) {
   if (pulsing && !pulse.running) pulse.start(k.shift);
   else if (!pulsing && pulse.running) pulse.stop();
   groove.external = pulse.running;
+  // The kitchen cooks in bars: as the tempo climbs shift to shift, so does the oil.
+  k.cookRate = pulse.running ? pulse.bpm / PULSE.bpm : 1;
+  cookSounds(now);
   document.body.classList.toggle('pulse-on', pulse.running);
   if (pulse.running) {
     const frying: number[] = [];
     k.slots.forEach((st, i) => st.length && frying.push(i));
     const lefts: number[] = [];
-    k.timers.forEach((_, i) => {
-      const left = k.timerLeft(i);
-      if (left !== null && left > 0) lefts.push(left);
+    // (What's counted in is each basket coming up golden.)
+    k.slots.forEach((_, i) => {
+      const c = k.cookState(i);
+      if (c?.state === 'cooking') lefts.push(c.goldenIn);
     });
     pulse.update(
       { playing: k.phase === 'playing', frying, tickets: k.tickets.length, groove: groove.level, silent: groove.silent, lastCall: !k.prep && k.shiftLeft <= SHIFT.lastCall, timers: lefts },
@@ -467,10 +489,15 @@ function frame(t: number) {
     if (pulse.running) {
       // A new shift: the beat starts over, a notch faster, with a bar of count-in.
       if (ev.type === 'shiftStart') pulse.start(ev.shift);
-      // A timer set now would go off between beats: nudge it (by less than half a beat) so it lands on one.
-      if (ev.type === 'timerStart') {
-        const tm = k.timers[ev.channel];
-        if (tm && tm.start !== null) tm.end += snapToBeat(tm.end - k.time);
+      // A basket dropped between bar lines: its pace is nudged (a few percent) so it comes up golden on one.
+      if (ev.type === 'drop') {
+        const c = k.cookState(ev.slot);
+        if (c?.state === 'cooking' && c.goldenIn > 4) {
+          const bar = 240 / pulse.bpm;
+          const over = (((c.goldenIn - pulse.toBar()) % bar) + bar) % bar;
+          const want = c.goldenIn + (over < bar / 2 ? -over : bar - over);
+          c.basket.pace *= c.goldenIn / want;
+        }
       }
       // Done on the beat: the run grows, a ring pops where you touched, and it pays a little more each time.
       if (k.phase === 'playing' && PULSE.actions.includes(ev.type)) {

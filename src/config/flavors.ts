@@ -26,7 +26,7 @@ export interface FlavorDef {
   short: string;
   /** Real time in the 300°F fryer, in seconds, as cooked on the line. */
   realCook: number;
-  /** Game seconds in the oil before the perfect window opens (realCook / COOK_SCALE). */
+  /** Game seconds in the oil before the perfect window opens (COOK_BARS bars of the pulse). */
   cook: number;
   /** Seconds the perfect window stays open. */
   window: number;
@@ -54,7 +54,16 @@ export interface FlavorDef {
   tray?: boolean;
 }
 
-const def = (d: Omit<FlavorDef, 'cook'>): FlavorDef => ({ ...d, cook: d.realCook / COOK_SCALE });
+/**
+ * How long each flavor fries, in bars of the pulse (four beats each). The real times keep their
+ * order and their gaps (cheese quickest, mozzarella sticks longest); a 4:45 beef is 16 bars,
+ * about half a minute. Whole bars, so a basket dropped on the beat comes up golden on the beat.
+ */
+export const COOK_BARS: Record<FlavorId, number> = { cheese: 12, buffalo: 13, gooey: 15, beef: 16, parm: 18, mozz: 19 };
+/** Seconds in a bar at the pulse's starting tempo (the kitchen cooks faster as the tempo climbs). */
+export const BAR_SECONDS = 240 / 124;
+
+const def = (d: Omit<FlavorDef, 'cook'>): FlavorDef => ({ ...d, cook: COOK_BARS[d.id] * BAR_SECONDS });
 
 export const FLAVORS: Record<FlavorId, FlavorDef> = {
   beef: def({
