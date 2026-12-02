@@ -246,7 +246,8 @@ function paint(canvas: HTMLCanvasElement, t: TicketPaint): number {
   c.stroke();
   c.setLineDash([]);
   if (t.flag) {
-    c.fillStyle = '#c2281c';
+    // (Red for a remake; blue for an online order.)
+    c.fillStyle = t.flag.startsWith('ONLINE') ? '#1f6fd6' : '#c2281c';
     c.fillRect(3, top + 13.5 * u + 1, t.w - 6, flagH - 2);
     c.fillStyle = '#fff';
     c.font = `900 ${7 * u}px ${FONT}`;

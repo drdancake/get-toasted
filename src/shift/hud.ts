@@ -505,7 +505,7 @@ export class ShiftHud {
         <div class="final-stats shift-stats">
           <span><b>${money(ev.earned * 1000)}</b>brought in</span>
           <span><b>$${ev.target}</b>Matt needed</span>
-          <span><b>${ev.served}</b>orders out</span>
+          <span><b>${ev.served}</b>orders out${ev.online ? ` · ${ev.online} online` : ''}</span>
           <span><b>${ev.strikes} / ${SHIFT.strikesOut}</b>write-ups</span>
           <span class="wide"><b>${money(this.k.points)}</b>this run so far</span>
         </div>
@@ -830,7 +830,7 @@ export class ShiftHud {
         // It comes in at the far end and slides down the rail into place; the marble clacks.
         const marble = el('i', 'marble', this.track);
         card.style.transform = marble.style.transform = 'translateX(-130px)';
-        v = { card, bar, marble, x: -130, born: t.remake ? -1e6 + t.id : t.bornAt, name: (t.name ?? '').toUpperCase(), lines, left: 1, flag: t.remake ? 'REMAKE · RUSH' : undefined };
+        v = { card, bar, marble, x: -130, born: t.remake ? -1e6 + t.id : t.bornAt, name: (t.name ?? '').toUpperCase(), lines, left: 1, flag: t.remake ? 'REMAKE · RUSH' : t.online ? 'ONLINE · BONUS' : undefined };
         this.tickets.set(t.id, v);
         // The printer chatters, then the ticket's shoved onto the rail.
         sfx.printer();

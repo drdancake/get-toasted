@@ -83,6 +83,8 @@ export interface Order {
   id: number;
   /** Who it's for: on the ticket, and in Sharpie on the lid. */
   name?: string;
+  /** An online order: a bonus Matt took because you were caught up. Pays more. */
+  online?: boolean;
   items: OrderItem[];
   bornAt: number;
   life: number;
@@ -307,7 +309,7 @@ export type KitchenEvent =
   | { type: 'spareUsed'; sauce: Sauce }
   | { type: 'levelUp'; level: number; name: string }
   | { type: 'shiftStart'; shift: number; target: number }
-  | { type: 'shiftEnd'; shift: number; earned: number; target: number; made: boolean; served: number; strikes: number; next: string }
+  | { type: 'shiftEnd'; shift: number; earned: number; target: number; made: boolean; served: number; online: number; strikes: number; next: string }
   | { type: 'strike'; reason: string; strikes: number }
   | { type: 'temped'; temps: number[]; safe: boolean }
   | { type: 'trayed'; temp: number; juicy: boolean }
@@ -359,6 +361,9 @@ export class Kitchen {
   strikes = 0;
   private shiftStartPoints = 0;
   private shiftStartServed = 0;
+  /** Online orders out, this run and at the start of this shift. */
+  private onlineOut = 0;
+  private onlineStart = 0;
   private introLeft = 0;
   private lastOrders: string[] = [];
   private freezerBroke = false;
@@ -585,6 +590,7 @@ export class Kitchen {
     this.ticketsPrinted = 0;
     this.nextTicketAt = SHIFT_TICKETS.firstArrival;
     this.shiftStartPoints = this.points;
+    this.onlineStart = this.onlineOut;
     // Everything stamped with the shift clock starts over with it. (A bin's cooldown left over from the last
     // shift kept that bin shut for most of the next one.)
     this.bagReadyAt = SHIFT_FLAVORS.map(() => 0);
@@ -616,7 +622,7 @@ export class Kitchen {
     this.phase = 'between';
     if (!made) this.strike('target');
     if (this.phase !== 'between') return;
-    this.events.push({ type: 'shiftEnd', shift: this.shift, earned, target, made, served: this.served - this.shiftStartServed, strikes: this.strikes, next });
+    this.events.push({ type: 'shiftEnd', shift: this.shift, earned, target, made, served: this.served - this.shiftStartServed, online: this.onlineOut - this.onlineStart, strikes: this.strikes, next });
   }
 
   /** On to the next shift: a clean kitchen, everything you've earned and every write-up kept. */
@@ -2461,9 +2467,10 @@ export class Kitchen {
     // (Wrong food or wrong sauce in the box, no sauce, cold sauce, salt on the dessert. Ravs that are merely fine, not perfect, still get paid for.)
     const comped = strays > 0 || style.missingSauce || style.coldSauce || style.salty || box.sauces.some((x) => !saucesFor(item).includes(x));
     if (comped) this.score -= price;
-    const pts = order.remake || comped ? 0 : Math.round((base * mult) / 10) * 10;
+    const pts = order.remake || comped ? 0 : Math.round((base * mult * (order.online ? 1 + SHIFT_TICKETS.onlineBonus : 1)) / 10) * 10;
     this.points += pts;
     this.served++;
+    if (order.online && orderDone) this.onlineOut++;
     // A ticket out perfect and fast might get posted.
     if (orderDone && perfect && !lost && waitedFrac < 0.5 && !this.prep && !this.viral && this.time >= this.viralNext && Math.random() < VIRAL.chance) {
       this.viralUntil = this.time + VIRAL.seconds;
@@ -2780,13 +2787,16 @@ export class Kitchen {
     // (Last call: nothing new prints this close to the end of the shift.)
     const lastCall = !this.prep && this.time >= this.shiftSeconds - SHIFT.lastCall;
     // Never an empty rail: when it runs short, the next one's already on its way.
-    const short = !lastCall && Number.isFinite(this.nextTicketAt) && this.tickets.length + this.pile.length < T.minUp;
+    // Caught up: nothing on the rail that isn't already in the fryer or further along. That's when Matt takes one online.
+    const stagesNow = this.itemStages();
+    const caughtUp = this.pile.length === 0 && this.openItems().every((x) => (stagesNow.get(x.item.id) ?? 0) >= 2);
+    const short = !lastCall && Number.isFinite(this.nextTicketAt) && caughtUp && this.tickets.length + this.pile.length < most;
     if (!short) this.topUpAt = null;
     else {
       this.topUpAt ??= this.time + T.minUpDelay;
       this.nextTicketAt = Math.min(this.nextTicketAt, this.topUpAt);
     }
-    const toppedUp = short && this.topUpAt !== null && this.time >= this.topUpAt && this.tickets.length + this.pile.length > 0;
+    const toppedUp = short && this.topUpAt !== null && this.time >= this.topUpAt && this.ticketsPrinted > 0;
     if (!lastCall && this.time >= this.nextTicketAt && this.tickets.length + this.pile.length < most) {
       // Prep holds the ramp at the start of a shift; a real shift gets busier by the minute.
       // Every time the place has gone viral, it's that much busier for good.
@@ -2807,7 +2817,7 @@ export class Kitchen {
         extra *= T.extraItemFalloff;
       }
       const life = Math.max(T.lifeMin, T.lifeStart - T.lifeDropPerMinute * minutes) + T.lifePerItem * (items.length - 1) + (toppedUp ? T.lifeBacklog : 0);
-      this.pile.push({ id: this.nextId++, name: this.guestName(), items, bornAt: this.time, life });
+      this.pile.push({ id: this.nextId++, name: this.guestName(), items, bornAt: this.time, life, online: (toppedUp && !this.prep) || undefined });
       this.nextTicketAt =
         this.time + Math.max(T.intervalMin, T.intervalStart - T.intervalDropPerMinute * minutes) * (0.7 + 0.3 * items.length) * (this.viral ? VIRAL.rush : 1);
     }
