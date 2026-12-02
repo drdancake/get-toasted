@@ -180,6 +180,10 @@ export class SideView {
   private countTag!: HTMLElement;
   /** A bin being held down: it keeps firing. */
   private stream: { bin: number; id: number; next: number } | null = null;
+  /** A handful being gathered and aimed: which bin, how many, since when, and where the finger is. */
+  private sling: { bin: number; id: number; n: number; next: number; x0: number; y0: number; x: number; y: number } | null = null;
+  private handTag!: HTMLElement;
+  private aimDots: HTMLElement[] = [];
   /** A new flavor's bin, waiting to drop into the freezer (or dropping): which, how long it's been falling, and how far up it's drawn. */
   private binDrop: { i: number; t: number; off: number; landed: boolean } | null = null;
   private binOpenUntil: number[] = [];
@@ -363,6 +367,13 @@ export class SideView {
     this.freezerBar = el('div', 'scene-bar', this.dom);
     el('div', 'scene-hint', this.freezerBar).textContent = k.stage ? 'Grab a basket. Tap a bag. Catch. Lower it into the oil, or let go and it hangs back up.' : 'Grab a basket off its bar. Tap a bag. Catch. Let go and it hangs back up.';
     this.needBar = el('div', 'need-bar', this.dom);
+    this.handTag = el('div', 'count-tag hand', this.dom);
+    this.handTag.hidden = true;
+    for (let i = 0; i < 9; i++) {
+      const d = el('div', 'aim-dot', this.dom);
+      d.hidden = true;
+      this.aimDots.push(d);
+    }
     this.countTag = el('div', 'count-tag', this.dom);
     this.countTag.hidden = true;
     this.viewBtn = el('button', 'scene-btn view-btn', this.freezerBar);
@@ -630,6 +641,15 @@ export class SideView {
               k.activeHand = nb;
             }
           }
+          // The toss: this press is a hand going into the bin. Nothing flies until you let go.
+          if (FREEZER.sling) {
+            this.sling = { bin: best, id: e.pointerId, n: 1, next: performance.now() + FREEZER.gatherEvery * 1000, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+            this.bagSquash[best] = 1;
+            this.binOpenUntil[best] = performance.now() + 60000;
+            sfx.catch(1);
+            haptic(5);
+            return;
+          }
           if (k.tapBag(best)) {
             // (Held down, it keeps coming.)
             this.stream = { bin: best, id: e.pointerId, next: performance.now() + FREEZER.streamAfter * 1000 };
@@ -669,6 +689,11 @@ export class SideView {
     });
     c.addEventListener('pointermove', (e) => {
       if (this.topMode) return this.top.move(e);
+      if (this.sling?.id === e.pointerId) {
+        this.sling.x = e.clientX;
+        this.sling.y = e.clientY;
+        return;
+      }
       const g = this.grips.get(e.pointerId);
       if (!g) return;
       const p = this.worldAt(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
@@ -715,6 +740,33 @@ export class SideView {
     });
     const end = (e: PointerEvent) => {
       if (this.stream?.id === e.pointerId) this.stream = null;
+      if (this.sling?.id === e.pointerId) {
+        const s = this.sling;
+        this.sling = null;
+        const k = this.k;
+        this.binOpenUntil[s.bin] = performance.now() + FREEZER.binLidSeconds * 1000;
+        const aiming = Math.hypot(s.x - s.x0, s.y - s.y0) > FREEZER.aimPx;
+        let aim: { x: number; y: number } | null = null;
+        if (aiming) {
+          // The basket under your finger is the one they're for: it's out and loading. No basket there, and they land where you pointed.
+          const slot = this.slotAt?.(s.x, s.y) ?? null;
+          const there = slot === null ? null : (k.hands.find((b) => b.home === slot) ?? k.takeFromBar(slot, 0, 0));
+          if (there) {
+            k.activeHand = there;
+            aim = { x: there.x, y: there.y + 0.72 };
+          } else aim = this.worldAt(s.x / window.innerWidth, s.y / window.innerHeight);
+        } else if (!k.hands.length) {
+          for (let sl = 0; sl < k.slots.length && !k.hands.length; sl++) {
+            const nb = k.takeFromBar(sl, 0, 0);
+            if (nb) k.activeHand = nb;
+          }
+        }
+        if (k.tossHandful(s.bin, s.n, aim)) {
+          sfx.toss();
+          haptic(10 + s.n);
+        }
+        return;
+      }
       if (this.topMode) return this.top.up(e);
       const g = this.grips.get(e.pointerId);
       if (!g) return;
@@ -1013,6 +1065,50 @@ export class SideView {
         }
       }
     }
+    // The handful: it grows while you hold, and once you drag an arc shows where it'll land.
+    const sg = this.sling;
+    if (sg && (k.scene !== 'freezer' || k.phase !== 'playing')) this.sling = null;
+    const hold = this.sling;
+    this.handTag.hidden = !hold;
+    let dots = 0;
+    if (hold && k.freezerGeo) {
+      if (performance.now() >= hold.next && hold.n < FREEZER.handMax) {
+        hold.next += FREEZER.gatherEvery * 1000;
+        hold.n++;
+        this.bagSquash[hold.bin] = 1;
+        sfx.catch(hold.n);
+      }
+      const want = k.handTarget(hold.bin);
+      const text = String(hold.n);
+      if (this.handTag.textContent !== text) this.handTag.textContent = text;
+      const cls = `count-tag hand ${want && hold.n === want ? 'hit' : want && hold.n > want ? 'over' : ''}`;
+      if (this.handTag.className !== cls) this.handTag.className = cls;
+      this.handTag.style.transform = `translate(-50%, -50%) translate(${hold.x}px, ${hold.y - 74}px)`;
+      if (Math.hypot(hold.x - hold.x0, hold.y - hold.y0) > FREEZER.aimPx) {
+        // The arc: from the bin, up as high as they fly, down to the finger.
+        const g = k.freezerGeo;
+        const x0 = g.bagX[hold.bin] ?? 0;
+        const y0 = (g.bagYs?.[hold.bin] ?? g.bagY) + 0.8;
+        const vy = Math.sqrt(2 * 22 * Math.max(1, (g.topY - g.bagY) * STAGE.hopTo));
+        const to = this.worldAt(hold.x / window.innerWidth, hold.y / window.innerHeight);
+        const tt = (vy + Math.sqrt(Math.max(0, vy * vy - 2 * 22 * (to.y - y0)))) / 22;
+        const over = (this.slotAt?.(hold.x, hold.y) ?? null) !== null;
+        for (const d of this.aimDots) {
+          const f = (dots + 1) / this.aimDots.length;
+          const t = tt * f;
+          const sp = this.project(x0 + ((to.x - x0) * t) / tt, y0 + vy * t - 11 * t * t);
+          d.hidden = false;
+          d.classList.toggle('on', over);
+          d.classList.toggle('end', dots === this.aimDots.length - 1);
+          d.style.transform = `translate(-50%, -50%) translate(${sp.x}px, ${sp.y}px)`;
+          dots++;
+        }
+      }
+    }
+    for (let i = dots; i < this.aimDots.length; i++) {
+      const d = this.aimDots[i];
+      if (d && !d.hidden) d.hidden = true;
+    }
     // The count, over the basket you're loading: big, gold on the number, red past it.
     const loading = k.scene === 'freezer' && !k.freezerLeaving ? k.loading : null;
     this.countTag.hidden = !loading;
@@ -1027,7 +1123,10 @@ export class SideView {
         this.countTag.classList.add('tick');
       }
       const cls = `count-tag tick ${state}`;
-      if (this.countTag.className !== cls && !this.countTag.className.includes(` ${state}`)) this.countTag.className = cls;
+      if (this.countTag.dataset.state !== state) {
+        this.countTag.dataset.state = state;
+        this.countTag.className = cls;
+      }
       const sp = this.project(loading.x, loading.y + 2.6);
       this.countTag.style.transform = `translate(-50%, -50%) translate(${sp.x}px, ${sp.y}px)`;
     }
