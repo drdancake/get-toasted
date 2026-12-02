@@ -59,9 +59,10 @@ export interface FlavorDef {
  * order and their gaps (cheese quickest, mozzarella sticks longest); a 4:45 beef is 16 bars,
  * about half a minute. Whole bars, so a basket dropped on the beat comes up golden on the beat.
  */
-export const COOK_BARS: Record<FlavorId, number> = { cheese: 12, buffalo: 13, gooey: 15, beef: 16, parm: 18, mozz: 19 };
+// (Bars are longer at the hip hop tempo, so there are fewer of them: the seconds are about what they were.)
+export const COOK_BARS: Record<FlavorId, number> = { cheese: 9, buffalo: 10, gooey: 11, beef: 12, parm: 13, mozz: 14 };
 /** Seconds in a bar at the pulse's starting tempo (the kitchen cooks faster as the tempo climbs). */
-export const BAR_SECONDS = 240 / 124;
+export const BAR_SECONDS = 240 / 92;
 
 /**
  * How long a basket stays golden, and how long after that before it's ruined, against the numbers below

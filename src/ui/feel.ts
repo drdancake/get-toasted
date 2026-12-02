@@ -185,6 +185,8 @@ function hit(name: KitVoice, vol: number, delay = 0, rate = 1) {
 
 /** The groove's drum kit. Every voice takes a loudness (0..1) and an optional delay in seconds. Tuned voices take a pitch in Hz. */
 const percRaw = {
+  /** A hi-hat: a tick of bright noise, or a longer one left open. */
+  hat: (v: number, d = 0, open = false) => v > 0.005 && burst(open ? 0.26 : 0.045, 9200, 0.8, (open ? 0.2 : 0.3) * v, undefined, d),
   kick: (v: number, d = 0) => v > 0.005 && (hit('kick', 0.9 * v, d) || tone(110, 0.14, 'sine', 0.5 * v, 44, d)),
   tom: (hz: number, v: number, d = 0) => v > 0.005 && (hit('tom', 0.8 * v, d, hz / KIT_PITCH.tom) || tone(hz * 1.5, 0.2, 'sine', 0.4 * v, hz, d)),
   conga: (hz: number, v: number, d = 0) => {
