@@ -1625,3 +1625,23 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .plunger.over::after { background: #d7282f; border-color: #ff8a84; box-shadow: 0 0 18px #ff3b30; }
 .plunger.hit .chute { box-shadow: 0 0 18px 4px #ffd23f, inset 0 0 10px #000; border-color: #ffd23f; }
 @keyframes knob-call { from { box-shadow: 0 0 0 3px #fff3e0, 0 5px 0 #2a1d12; } to { box-shadow: 0 0 0 3px #ffd23f, 0 0 20px 6px #ffd23f, 0 5px 0 #2a1d12; } }
+
+/* ---- The Arch slingshot: it all happens where your finger is ---- */
+.sling-fx { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+.sling-fx[hidden] { display: none; }
+.sling-fx svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.sling-fx .arch { fill: none; stroke: #c9d0d5; stroke-width: 11; stroke-linecap: round; }
+.sling-fx .arch-shadow { fill: none; stroke: #2a1d12; stroke-width: 17; stroke-linecap: round; }
+.sling-fx .arch-shine { fill: none; stroke: #ffffffcc; stroke-width: 3; stroke-linecap: round; transform: translate(-2px, -2px); }
+.sling-fx .band { fill: none; stroke: #d7282f; stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; filter: drop-shadow(0 2px 0 #2a1d12); }
+.sling-fx .pouch { position: absolute; left: 0; top: 0; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #ffe9c4, #e8b96a 55%, #b9812f); border: 4px solid #2a1d12;
+  box-shadow: 0 0 0 4px #fff3e066, 0 0 22px 6px #4fc3ff99, inset 0 -8px 0 #00000022; transition: width 0.12s cubic-bezier(0.2, 1.8, 0.4, 1), height 0.12s cubic-bezier(0.2, 1.8, 0.4, 1); }
+.sling-fx .pouch.swell { animation: pouch-swell 0.22s cubic-bezier(0.2, 1.8, 0.4, 1); }
+.sling-fx .pouch.hit { box-shadow: 0 0 0 5px #ffd23f, 0 0 34px 12px #ffd23f, inset 0 -8px 0 #00000022; }
+.sling-fx .pouch.over { box-shadow: 0 0 0 5px #ff3b30, 0 0 26px 8px #ff3b30, inset 0 -8px 0 #00000022; }
+@keyframes pouch-swell { 0% { scale: 0.86 1.12; } 50% { scale: 1.16 0.9; } 100% { scale: 1; } }
+.sling-fx .sling-tip { position: absolute; left: 0; top: 0; white-space: nowrap; padding: 4px 12px; border-radius: 999px; background: #1a110dee; color: #fff3e0; font-weight: 900; font-size: 13px; letter-spacing: 1px;
+  border: 2px solid #fff3e0; transform: translate(-50%, -50%); }
+.sling-fx .sling-tip.go { background: #ffd23f; color: #2a1d12; border-color: #2a1d12; box-shadow: 0 0 18px #ffd23f; }
+/* Before you've touched anything in the open freezer: the bin that's wanted says how. */
+.need-bar::after { content: 'HOLD A BIN TO GRAB · PULL BACK · LET GO'; display: block; margin-top: 6px; font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #fff3e0; text-shadow: 0 2px 0 #2a1d12; text-align: center; }
