@@ -191,6 +191,8 @@ export class SideView {
   /** The Arch itself, its tricolor band and the cup: real things in the freezer's scene. */
   private archSling = new ArchSling(FREEZER.archSize);
   private archUp = false;
+  /** (Flick) The bin the Arch is standing over, or -1. */
+  private archBin = -1;
   /** The ghost hand that shows the slingshot move, until you've thrown a handful yourself this run. */
   private coachEl!: HTMLElement;
   /** A handful being pulled out of the salt bowl for a box: the finger, the count, and the box it's for. */
@@ -268,7 +270,9 @@ export class SideView {
     const dx = s.x - s.x0;
     const dy = s.y - s.y0;
     const dist = Math.hypot(dx, dy) || 1;
-    const sx = Math.max(24, Math.min(W - 24, s.x0 - (dx / dist) * FREEZER.slingReach));
+    // (A pull-back aims the opposite way; a flick aims the way it goes.)
+    const dir = FREEZER.flick ? 1 : -1;
+    const sx = Math.max(24, Math.min(W - 24, s.x0 + dir * (dx / dist) * FREEZER.slingReach));
     const k = this.k;
     const canLoad = (sl: number) => k.hands.some((b) => b.home === sl) || (k.hung[sl]?.length ?? 0) > 0 || (!!k.hooked[sl] && (k.hooked[sl]?.ravs.every((r) => r.cooked <= FREEZER.topUpMax) ?? false));
     let slot: number | null = null;
@@ -284,7 +288,20 @@ export class SideView {
       }
       if (slot !== null) break;
     }
-    return { sx, sy, slot, armed: Math.hypot(dx, dy) > FREEZER.aimPx };
+    // (Flicking: the ring sits on the basket that'll catch them, not on the line you drew.)
+    let cx = sx;
+    if (FREEZER.flick && slot !== null) {
+      let sum = 0;
+      let cnt = 0;
+      for (let x = sx - 90; x <= sx + 90; x += 6) {
+        if ((this.slotAt?.(x, sy - H * 0.05) ?? null) === slot) {
+          sum += x;
+          cnt++;
+        }
+      }
+      if (cnt) cx = sum / cnt;
+    }
+    return { sx: cx, sy, slot, armed: FREEZER.flick ? dy < -FREEZER.flickPx : Math.hypot(dx, dy) > FREEZER.aimPx };
   }
 
   /** How far you have to pull (px) for the count to become n. The same every time: that's what makes it learnable. */
@@ -488,7 +505,8 @@ export class SideView {
     this.scoopTag = el('div', 'count-tag hand', this.dom);
     this.scoopTag.hidden = true;
     this.coachEl = el('div', 'sling-coach', this.dom);
-    this.coachEl.innerHTML = '<i></i><b></b><u>PRESS · PULL BACK FOR MORE · LET GO</u>';
+    this.coachEl.innerHTML = FREEZER.flick ? `<i></i><b></b><u>FLICK UP · ${FREEZER.flickHandful} AT A TIME</u>` : '<i></i><b></b><u>PRESS · PULL BACK FOR MORE · LET GO</u>';
+    this.coachEl.classList.toggle('flick', FREEZER.flick);
     this.coachEl.hidden = true;
     this.slingFx = el('div', 'sling-fx', this.dom);
     this.slingFx.innerHTML = '<div class="sling-tip"></div><div class="pull-mark"></div><div class="pull-mark"></div><div class="pull-mark"></div>';
@@ -905,9 +923,10 @@ export class SideView {
         this.binOpenUntil[s.bin] = performance.now() + FREEZER.binLidSeconds * 1000;
         const sa = this.slingAim(s);
         const aiming = sa.armed;
+        if (FREEZER.flick) s.n = aiming ? FREEZER.flickHandful : 1;
         // A handful, pulled back and let go: you've got it. A lone tap gets told there's more to it.
         if (aiming && s.n > 1) this.slingLearned = true;
-        else if (!this.slingLearned) this.k.say('Press the bin and pull back: the further you pull, the more you grab');
+        else if (!this.slingLearned) this.k.say(FREEZER.flick ? `Flick up from the bin to toss ${FREEZER.flickHandful}. A tap tosses one` : 'Press the bin and pull back: the further you pull, the more you grab');
         let aim: { x: number; y: number } | null = null;
         if (aiming) {
           // The basket the arc ends on is the one they're for: it's out and loading. No basket there, and they land on the floor.
@@ -1289,7 +1308,8 @@ export class SideView {
       const dist = Math.hypot(hold.x - hold.x0, hold.y - hold.y0);
       const up = this.pullCount(dist - FREEZER.pullSticky);
       const down = this.pullCount(dist + FREEZER.pullSticky);
-      const n = up > hold.n ? up : down < hold.n ? down : hold.n;
+      const flickArmed = FREEZER.flick && hold.y - hold.y0 < -FREEZER.flickPx;
+      const n = FREEZER.flick ? (flickArmed ? FREEZER.flickHandful : 1) : up > hold.n ? up : down < hold.n ? down : hold.n;
       // Markers along the pull for the usual amounts, so the distance for six (and ten) can be learned.
       const ux = dist > 10 ? (hold.x - hold.x0) / dist : 0;
       const uy = dist > 10 ? (hold.y - hold.y0) / dist : 1;
@@ -1307,11 +1327,13 @@ export class SideView {
       if (n !== hold.n) {
         hold.n = n;
         this.bagSquash[hold.bin] = 1;
-        sfx.catch(n);
+        if (!FREEZER.flick) sfx.catch(n);
         haptic(n === want ? 14 : 4);
       }
-      const text = String(hold.n);
+      const text = FREEZER.flick ? `+${hold.n}` : String(hold.n);
       if (this.handTag.textContent !== text) this.handTag.textContent = text;
+      // (Flicking: no number of its own. The basket's count is the number, and the ring says which basket.)
+      if (FREEZER.flick) this.handTag.hidden = true;
       const cls = `count-tag hand ${want && hold.n === want ? 'hit' : want && hold.n > want ? 'over' : ''}`;
       if (this.handTag.className !== cls) this.handTag.className = cls;
       const sa = this.slingAim(hold);
@@ -1321,12 +1343,12 @@ export class SideView {
       else this.handTag.style.transform = `translate(-50%, -50%) translate(${Math.max(46, Math.min(window.innerWidth - 46, hold.x + (hold.x > window.innerWidth / 2 ? -78 : 78)))}px, ${hold.y - 30}px)`;
       // The Arch stands on the bin you pressed, and the cup is under your finger.
       const g3 = k.freezerGeo;
-      if (!this.archUp) {
+      if (!FREEZER.flick && !this.archUp) {
         this.archUp = true;
         this.archSling.show(g3.bagX[hold.bin] ?? 0, (g3.bagYs?.[hold.bin] ?? g3.bagY) + FREEZER.archUp, 1.1);
       }
       const fw = this.worldAt(hold.x / window.innerWidth, hold.y / window.innerHeight);
-      this.archSling.hold(dt, fw.x, fw.y, hold.n, want && hold.n === want ? 'hit' : want && hold.n > want ? 'over' : '');
+      if (!FREEZER.flick) this.archSling.hold(dt, fw.x, fw.y, hold.n, want && hold.n === want ? 'hit' : want && hold.n > want ? 'over' : '');
       const tip = this.slingFx.children[0] as HTMLElement | undefined;
       if (tip) {
         const text = sa.armed ? (sa.slot === null ? 'NO BASKET THERE' : want && hold.n === want ? 'THAT’S IT · LET GO!' : 'LET GO!') : 'PULL BACK FOR MORE';
@@ -1357,7 +1379,8 @@ export class SideView {
         }
       }
     }
-    if (this.slingFx.hidden === !!hold) this.slingFx.hidden = !hold;
+    const fxOn = !!hold && !FREEZER.flick;
+    if (this.slingFx.hidden === fxOn) this.slingFx.hidden = !fxOn;
     // The ghost hand, over the bin that's wanted: press and hold, pull back, let go. On a loop until you do it.
     const needs = k.scene === 'freezer' && !k.freezerLeaving && k.phase === 'playing' ? k.freezerNeeds() : [];
     const teach = FREEZER.sling && !this.slingLearned && !hold && needs.length > 0 && !!k.freezerGeo && this.chestOpen > 0.9;
@@ -1367,12 +1390,29 @@ export class SideView {
       const sp = this.project(k.freezerGeo.bagX[bi] ?? 0, (k.freezerGeo.bagYs?.[bi] ?? k.freezerGeo.bagY) + 0.5);
       this.coachEl.style.transform = `translate(${sp.x}px, ${sp.y}px)`;
     }
-    // Let go (or put away): the band snaps back, the Arch twangs and sinks.
-    if (!hold && this.archUp) {
-      this.archUp = false;
-      this.archSling.release();
+    if (FREEZER.flick) {
+      // The Arch stands over the bin that's wanted for as long as the freezer's open: that's where you flick from.
+      const g4 = k.freezerGeo;
+      const bi = needs.length && g4 && this.chestOpen > 0.9 ? Math.max(0, SHIFT_FLAVORS.indexOf(needs[0]?.flavor ?? 'beef')) : -1;
+      if (bi >= 0 && g4 && bi !== this.archBin) {
+        this.archBin = bi;
+        this.archUp = true;
+        this.archSling.show(g4.bagX[bi] ?? 0, (g4.bagYs?.[bi] ?? g4.bagY) + FREEZER.archUp, 1.1);
+      } else if (bi < 0 && this.archUp) {
+        this.archUp = false;
+        this.archBin = -1;
+        this.archSling.release();
+      }
+      if (this.archUp) this.archSling.hold(dt, this.archSling.group.position.x, this.archSling.group.position.y + FREEZER.archSize * 0.3, 0, '');
+      else this.archSling.idle(dt);
+    } else {
+      // Let go (or put away): the band snaps back, the Arch twangs and sinks.
+      if (!hold && this.archUp) {
+        this.archUp = false;
+        this.archSling.release();
+      }
+      if (!hold) this.archSling.idle(dt);
     }
-    if (!hold) this.archSling.idle(dt);
     for (let i = dots; i < this.aimDots.length; i++) {
       const d = this.aimDots[i];
       if (d && !d.hidden) d.hidden = true;
