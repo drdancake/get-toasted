@@ -1475,3 +1475,94 @@ body.saucing .cook-ring, body.box-focusing .cook-ring { display: none; }
 .drain-tag.ringed.ready { --c: #ffd23f; text-shadow: 0 0 6px var(--c); animation: ring-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) infinite alternate; }
 /* A full box on the table calls for you, the same gold. */
 .xbox-status.go { background: #2a1d12; color: #ffd23f; font-weight: 900; letter-spacing: 1px; box-shadow: 0 0 10px #ffd23f; animation: ring-pop 0.5s ease-in-out infinite alternate; }
+
+/* ================= The arcade pass (2026-12-02) =================
+   One language everywhere: a ring filling is "in progress", gold with a word is "act now".
+   The frame goes dark and neon (a cabinet's marquee); the kitchen itself stays daylight. */
+
+/* ---- The marquee: the top bar as a dark arcade scoreboard ---- */
+.strip.hud { background: linear-gradient(#211713, #120c09); color: #fff3e0; box-shadow: 0 3px 14px #000a; }
+.strip.hud .score { color: #ff5a52; text-shadow: 0 0 8px #ff3b30, 0 0 20px #d7282f99, 0 2px 0 #000; letter-spacing: 0.5px; }
+.strip.hud .combo, .strip.hud .pips, .strip.hud .shift-clock, .strip.hud .target, .strip.hud small, .strip.hud span { color: #ffe9c4; }
+.strip.hud .beat-lamps i { background: #ffffff22; }
+.strip.hud .beat-lamps b { color: #3ddc84; text-shadow: 0 0 6px #3ddc84; }
+
+/* ---- Depth on the scene: the corners fall away a little ---- */
+#ui::before { content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, transparent 55%, #1a0f0a33 82%, #1a0f0a77 100%); }
+
+/* ---- The freezer bar: a big arcade button ---- */
+.freezer-btn { background: linear-gradient(#2a1d17, #150e0b) !important; border-top: 4px solid #3ddc84 !important; box-shadow: 0 -4px 18px #3ddc8455, inset 0 2px 0 #ffffff14; }
+.freezer-btn span { color: #b9ffd6; text-shadow: 0 0 6px #fff, 0 0 14px #3ddc84, 0 0 30px #1f9d55; }
+.freezer-btn i { background: #3ddc8455 !important; }
+.freezer-btn.glow { animation: freezer-call 0.6s ease-in-out infinite alternate; }
+@keyframes freezer-call { from { box-shadow: 0 -4px 18px #3ddc8455; } to { box-shadow: 0 -8px 34px 6px #3ddc84cc; } }
+
+/* ---- The guide arrow: it bounces over the next thing ---- */
+.guide-arrow { position: fixed; left: 0; top: 0; z-index: 30; width: 0; height: 0; pointer-events: none; }
+.guide-arrow[hidden] { display: none; }
+.guide-arrow::before { content: ''; position: absolute; left: -17px; top: -38px; width: 0; height: 0;
+  border-left: 17px solid transparent; border-right: 17px solid transparent; border-top: 26px solid #ffd23f;
+  filter: drop-shadow(0 0 6px #ffd23f) drop-shadow(0 3px 0 #2a1d12); animation: arrow-bob 0.48s ease-in-out infinite alternate; }
+@keyframes arrow-bob { from { transform: translateY(-10px); } to { transform: translateY(2px); } }
+
+/* ---- The sauce cup: one ring, stop it in the gold ---- */
+.pour-ring { position: fixed; z-index: 46; width: 104px; height: 104px; margin: -52px 0 0 -52px; border-radius: 50%; pointer-events: none; --p: 0deg; --sauce: #e23b2e;
+  background:
+    radial-gradient(circle, #1a110d 0 33px, transparent 34px),
+    conic-gradient(from 0deg, transparent 0 var(--g0), #ffd23f var(--g0) var(--g1), transparent var(--g1)),
+    conic-gradient(var(--sauce) var(--p), #2a1d12 0);
+  box-shadow: 0 0 0 4px #fff3e0, 0 0 22px 4px var(--sauce), 0 6px 0 4px #2a1d12; display: grid; place-items: center;
+  animation: pour-in 0.14s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.pour-ring i { position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 calc(var(--p) - 4deg), #fff calc(var(--p) - 4deg) var(--p), transparent var(--p));
+  -webkit-mask: radial-gradient(circle, transparent 0 33px, #000 34px); mask: radial-gradient(circle, transparent 0 33px, #000 34px); }
+.pour-ring b { position: relative; font-weight: 900; font-size: 15px; letter-spacing: 1px; color: #fff3e0; text-shadow: 0 2px 0 #000; }
+.pour-ring.gold { box-shadow: 0 0 0 4px #ffd23f, 0 0 34px 10px #ffd23f, 0 6px 0 4px #2a1d12; }
+.pour-ring.gold b { color: #ffd23f; }
+.pour-ring.hit { animation: pour-hit 0.5s ease-out forwards; box-shadow: 0 0 0 5px #ffd23f, 0 0 44px 16px #ffd23f; }
+.pour-ring.hit b { color: #ffd23f; font-size: 16px; }
+.pour-ring.ok { animation: pour-out 0.5s ease-in forwards; }
+.pour-ring.miss { animation: pour-shake 0.36s linear forwards; box-shadow: 0 0 0 4px #ff3b30, 0 0 24px 6px #ff3b30; }
+.pour-ring.miss b { color: #ff3b30; }
+@keyframes pour-in { from { transform: scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pour-hit { 0% { transform: scale(1); } 25% { transform: scale(1.3); } 100% { transform: scale(1.1); opacity: 0; } }
+@keyframes pour-out { to { transform: scale(0.8); opacity: 0; } }
+@keyframes pour-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-9px); } 40% { transform: translateX(9px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); opacity: 0.6; } }
+
+/* ---- Words that pop off the thing you just did ---- */
+.pop-word { position: fixed; z-index: 47; transform: translate(-50%, -50%); pointer-events: none; font-weight: 900; font-size: 22px; letter-spacing: 1px; white-space: nowrap;
+  color: #fff3e0; text-shadow: 0 3px 0 #2a1d12, 0 0 10px #000; animation: pop-word 0.9s cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
+.pop-word.gold { color: #ffd23f; text-shadow: 0 3px 0 #2a1d12, 0 0 14px #ffd23f; font-size: 26px; }
+@keyframes pop-word { 0% { transform: translate(-50%, -20%) scale(0.5); opacity: 0; } 18% { transform: translate(-50%, -60%) scale(1.15); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(-50%, -150%) scale(1); opacity: 0; } }
+
+/* ---- An order goes out: the word slams in, the money flies to the till ---- */
+/* The shift clock on the dark marquee: an amber readout; red at last call. */
+.strip.hud .best { color: #ffc24a; text-shadow: 0 0 8px #ff9d0099; font-variant-numeric: tabular-nums; }
+.strip.hud .best.beat { color: #ff5a52; text-shadow: 0 0 10px #ff3b30; }
+.order-up { position: fixed; left: 50%; top: 31%; z-index: 44; pointer-events: none; text-align: center; transform: translate(-50%, -50%) rotate(-5deg);
+  animation: order-up 1.15s cubic-bezier(0.2, 1.5, 0.4, 1) forwards; }
+.order-up b { display: block; font-weight: 900; font-size: clamp(40px, 13vw, 110px); line-height: 0.95; color: #fff3e0; -webkit-text-stroke: 2px #2a1d12;
+  text-shadow: 0 5px 0 #2a1d12, 0 0 22px #3ddc84, 0 0 50px #1f9d55; }
+.order-up i { display: inline-block; margin-top: 6px; padding: 2px 14px; border-radius: 999px; background: #2a1d12; font-style: normal; font-weight: 900; font-size: clamp(20px, 6vw, 44px); color: #3ddc84; text-shadow: 0 0 10px #3ddc84; }
+.order-up.perfect b { color: #ffd23f; text-shadow: 0 5px 0 #2a1d12, 0 0 24px #ffd23f, 0 0 60px #ff9d00; }
+.order-up.perfect i { color: #ffd23f; text-shadow: 0 0 10px #ffd23f; }
+@keyframes order-up { 0% { transform: translate(-50%, -50%) rotate(-5deg) scale(2.4); opacity: 0; } 14% { transform: translate(-50%, -50%) rotate(-5deg) scale(0.94); opacity: 1; } 22% { transform: translate(-50%, -50%) rotate(-5deg) scale(1.04); } 72% { transform: translate(-50%, -50%) rotate(-5deg) scale(1); opacity: 1; } 100% { transform: translate(-50%, -90%) rotate(-5deg) scale(0.9); opacity: 0; } }
+.coin { position: fixed; z-index: 43; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; pointer-events: none; display: grid; place-items: center;
+  font-weight: 900; font-size: 14px; color: #6a4a00; background: radial-gradient(circle at 35% 30%, #fff3a8, #ffd23f 55%, #c98a00); box-shadow: 0 0 10px #ffd23f, 0 2px 0 #7a5200;
+  opacity: 0; animation: coin-fly 0.78s cubic-bezier(0.5, -0.3, 0.7, 1) forwards; }
+@keyframes coin-fly { 0% { transform: translate(0, 0) scale(0.4); opacity: 0; } 15% { transform: translate(0, -26px) scale(1.15); opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(0.5); opacity: 0.9; } }
+body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
+@keyframes till-kick { 0%, 55% { scale: 1; } 68% { scale: 1.35; filter: brightness(1.6); } 100% { scale: 1; filter: none; } }
+
+/* ---- Stars on the shift summary ---- */
+.stars { display: flex; justify-content: center; gap: 10px; margin: 2px 0 6px; }
+.stars i { font-style: normal; font-size: 44px; line-height: 1; color: #2a1d1226; -webkit-text-stroke: 2px #2a1d1240; }
+.stars i.on { color: #ffd23f; -webkit-text-stroke: 2px #2a1d12; text-shadow: 0 0 14px #ffd23f, 0 3px 0 #2a1d12; animation: star-in 0.42s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+@keyframes star-in { from { transform: scale(0) rotate(-140deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---- The start button calls for you ---- */
+.start-shift { animation: insert-coin 0.9s ease-in-out infinite alternate; }
+@keyframes insert-coin { from { box-shadow: 0 6px 0 #2a1d12, 0 0 0 0 #ff5a5200; } to { box-shadow: 0 6px 0 #2a1d12, 0 0 28px 8px #ff5a52aa; } }
+/* A box that's on the table with a name on it from the start doesn't need a "tap to name" call. */
+@media (prefers-reduced-motion: reduce) { .guide-arrow::before, .start-shift, .freezer-btn.glow, .order-up, .coin, .pop-word { animation-duration: 0.01s !important; } }
