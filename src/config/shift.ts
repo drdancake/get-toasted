@@ -66,6 +66,34 @@ export const FREEZER = {
    * they fly out through it. Off, it's the pull-back slingshot again.
    */
   flick: true,
+  /**
+   * The grab (2026-12-02; see `src/shift/grab.ts`). Dan disliked the flick on sight ("nothing about it is intuitive") and
+   * we went back to first principles: the step turns a ticket into raw food in a basket; the real unit is a grip, about
+   * six; the charm is the physics and the food itself, which has to be big on screen; there's no aiming because aiming
+   * was a toll, not a decision. Two prototypes, switched by the chip in the open freezer: 'swipe' (tap a bin, they pop up
+   * big and hang, swipe through them to grab) and 'squeeze' (press and hold a bin, they gather above your finger, let go
+   * on the number). '' turns it off and the flick (or the slingshot) is back.
+   */
+  grab: 'swipe' as 'swipe' | 'squeeze' | '',
+  /** The most in one grip. */
+  grip: 6,
+  /** How many pop if nothing's wanted of that bin. */
+  gripSpare: 3,
+  /** How big the food is while it's up (the basket's ravs are 1). */
+  heroScale: 1.15,
+  /** (swipe) How high they pop (fraction of the screen, from the top), how wide they fan, how long they take to get there. */
+  popApex: 0.36,
+  popSpread: 0.5,
+  /** (swipe) How much of gravity they feel on the way back down: they float. */
+  popFloat: 0.3,
+  popRise: 0.8,
+  /** (swipe) How near your finger has to pass (px). */
+  grabPx: 44,
+  /** Seconds a grabbed one takes to get to the basket. */
+  grabFly: 0.3,
+  /** (squeeze) Seconds between one joining the grip and the next, and how far above your finger the handful rides (px). */
+  gripEvery: 0.3,
+  gripLift: 150,
   /** How far up (px) a drag has to go to be a flick rather than a tap. */
   flickPx: 16,
   /** How many a flick throws. */

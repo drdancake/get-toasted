@@ -1,4 +1,5 @@
 import { ArchSling } from '../render/arch';
+import { GrabGame } from './grab';
 import * as THREE from 'three';
 import { FLAVORS, SHIFT_FLAVORS } from '../config/flavors';
 import { ARRIVE, FREEZER, PASS, PLATE, STATION, STAGE, BENCH } from '../config/shift';
@@ -191,6 +192,10 @@ export class SideView {
   /** The Arch itself, its tricolor band and the cup: real things in the freezer's scene. */
   private archSling = new ArchSling(FREEZER.archSize);
   private archUp = false;
+  /** The grab: the food comes up big and your finger's on it. */
+  private grab!: GrabGame;
+  private grabChip!: HTMLElement;
+  private fogEl!: HTMLElement;
   /** (Flick) The bin the Arch is standing over, or -1. */
   private archBin = -1;
   /** The ghost hand that shows the slingshot move, until you've thrown a handful yourself this run. */
@@ -507,12 +512,44 @@ export class SideView {
     this.coachEl = el('div', 'sling-coach', this.dom);
     this.coachEl.innerHTML = FREEZER.flick ? `<i></i><b></b><u>FLICK UP · ${FREEZER.flickHandful} AT A TIME</u>` : '<i></i><b></b><u>PRESS · PULL BACK FOR MORE · LET GO</u>';
     this.coachEl.classList.toggle('flick', FREEZER.flick);
+    if (FREEZER.grab) this.coachEl.classList.add('grab');
     this.coachEl.hidden = true;
     this.slingFx = el('div', 'sling-fx', this.dom);
     this.slingFx.innerHTML = '<div class="sling-tip"></div><div class="pull-mark"></div><div class="pull-mark"></div><div class="pull-mark"></div>';
     this.slingFx.hidden = true;
     this.handTag = el('div', 'count-tag hand', this.dom);
     this.handTag.hidden = true;
+    this.grab = new GrabGame({
+      scene: this.scene,
+      k: this.k,
+      project: (x, y) => this.project(x, y),
+      worldAt: (u, v) => this.worldAt(u, v),
+      puff: (x, y, n) => this.particles.burst(x, y, n, FROST, 2.2, 0.07, 1),
+      word: (text, x, y, good) => {
+        const pop = el('div', `pop-word ${good ? 'gold' : 'plain'}`, document.body);
+        pop.textContent = text;
+        pop.style.left = `${Math.max(80, Math.min(window.innerWidth - 80, x))}px`;
+        pop.style.top = `${y}px`;
+        window.setTimeout(() => pop.parentNode === document.body && document.body.removeChild(pop), 900);
+      },
+      squash: (bin) => {
+        this.bagSquash[bin] = 1;
+        this.binOpenUntil[bin] = performance.now() + FREEZER.binLidSeconds * 1000;
+      },
+    });
+    // Two ways to try it: the chip flips between them.
+    this.grabChip = el('button', 'grab-chip', this.dom);
+    const chipText = () => (this.grabChip.textContent = this.grab.mode === 'swipe' ? 'TRYING: SWIPE · tap for SQUEEZE' : 'TRYING: SQUEEZE · tap for SWIPE');
+    chipText();
+    this.grabChip.addEventListener('click', () => {
+      this.grab.setMode(this.grab.mode === 'swipe' ? 'squeeze' : 'swipe');
+      chipText();
+    });
+    this.grabChip.hidden = true;
+    // Cold air, pouring out of the open chest.
+    this.fogEl = el('div', 'freezer-fog', this.dom);
+    this.fogEl.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
+    this.fogEl.hidden = true;
     for (let i = 0; i < 9; i++) {
       const d = el('div', 'aim-dot', this.dom);
       d.hidden = true;
@@ -725,6 +762,7 @@ export class SideView {
       }
       if (this.topMode) return this.top.down(e);
       const p = this.worldAt(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
+      if (FREEZER.grab && k.scene === 'freezer' && this.grab.mode === 'swipe' && this.grab.live) return this.grab.strokeStart(e);
       // In the freezer, the basket you touch is the one you're loading.
       if (k.scene === 'freezer') {
         const near = k.hands.find((b) => Math.abs(p.x - b.x) < b.w * 0.7 && p.y > b.y - 0.4 && p.y < b.y + 2.2);
@@ -785,6 +823,7 @@ export class SideView {
               k.activeHand = nb;
             }
           }
+          if (FREEZER.grab) return this.grab.press(best, e);
           // The plunger: a tap drops one into the shooter lane; held, they keep coming. One food at a time.
           if (FREEZER.plunger) {
             if (this.lane.n && this.lane.bin !== best) {
@@ -848,6 +887,7 @@ export class SideView {
     });
     c.addEventListener('pointermove', (e) => {
       if (this.topMode) return this.top.move(e);
+      if (this.grab.move(e)) return;
       if (this.sling?.id === e.pointerId) {
         this.sling.x = e.clientX;
         this.sling.y = e.clientY;
@@ -903,6 +943,7 @@ export class SideView {
       }
     });
     const end = (e: PointerEvent) => {
+      if (this.grab.up(e)) return;
       if (this.stream?.id === e.pointerId) this.stream = null;
       if (this.scoop?.id === e.pointerId) {
         const sc = this.scoop;
@@ -1295,6 +1336,17 @@ export class SideView {
         if (to && this.pull.power >= FREEZER.plungerMin) ringAt = this.project(to.x, to.y + 0.9);
       }
     }
+    // The grab: the big food, the grip's number, the cold air.
+    this.grab.update(dt);
+    const inFreezer = k.scene === 'freezer' && k.phase === 'playing' && !k.freezerLeaving;
+    if (this.grabChip.hidden === (!!FREEZER.grab && inFreezer)) this.grabChip.hidden = !(FREEZER.grab && inFreezer);
+    const foggy = k.scene === 'freezer' && this.chestOpen > 0.3;
+    if (this.fogEl.hidden === foggy) this.fogEl.hidden = !foggy;
+    if (foggy && k.freezerGeo) {
+      const fp = this.project(0, k.freezerGeo.bagY + 4.2);
+      this.fogEl.style.transform = `translate(0, ${fp.y}px)`;
+    }
+    const gi = FREEZER.grab ? this.grab.gripInfo() : null;
     // The handful: it grows while you hold, and once you drag an arc shows where it'll land.
     const sg = this.sling;
     if (sg && (k.scene !== 'freezer' || k.phase !== 'playing')) this.sling = null;
@@ -1383,14 +1435,35 @@ export class SideView {
     if (this.slingFx.hidden === fxOn) this.slingFx.hidden = !fxOn;
     // The ghost hand, over the bin that's wanted: press and hold, pull back, let go. On a loop until you do it.
     const needs = k.scene === 'freezer' && !k.freezerLeaving && k.phase === 'playing' ? k.freezerNeeds() : [];
-    const teach = FREEZER.sling && !this.slingLearned && !hold && needs.length > 0 && !!k.freezerGeo && this.chestOpen > 0.9;
+    const teach = FREEZER.sling && !this.slingLearned && !hold && !this.grab.busy && needs.every((n2) => n2.have === 0) && needs.length > 0 && !!k.freezerGeo && this.chestOpen > 0.9;
     if (this.coachEl.hidden === teach) this.coachEl.hidden = !teach;
+    if (FREEZER.grab) {
+      const u = this.coachEl.querySelector('u');
+      const words = this.grab.mode === 'swipe' ? 'TAP THE BIN · THEN SWIPE THROUGH THEM' : 'PRESS AND HOLD · LET GO ON THE NUMBER';
+      if (u && u.textContent !== words) u.textContent = words;
+    }
     if (teach && k.freezerGeo) {
       const bi = Math.max(0, SHIFT_FLAVORS.indexOf(needs[0]?.flavor ?? 'beef'));
       const sp = this.project(k.freezerGeo.bagX[bi] ?? 0, (k.freezerGeo.bagYs?.[bi] ?? k.freezerGeo.bagY) + 0.5);
       this.coachEl.style.transform = `translate(${sp.x}px, ${sp.y}px)`;
     }
-    if (FREEZER.flick) {
+    if (FREEZER.grab) {
+      // (No apparatus: the hand is the apparatus.)
+      if (this.archUp) {
+        this.archUp = false;
+        this.archBin = -1;
+        this.archSling.release();
+      }
+      this.archSling.idle(dt);
+      if (gi) {
+        this.handTag.hidden = false;
+        const text = gi.want ? `${gi.n}/${gi.want}` : String(gi.n);
+        if (this.handTag.textContent !== text) this.handTag.textContent = text;
+        const cls = `count-tag hand grip ${gi.want && gi.n === gi.want ? 'hit' : gi.want && gi.n > gi.want ? 'over' : ''}`;
+        if (this.handTag.className !== cls) this.handTag.className = cls;
+        this.handTag.style.transform = `translate(-50%, -50%) translate(${gi.x}px, ${gi.y - 100}px)`;
+      }
+    } else if (FREEZER.flick) {
       // The Arch stands over the bin that's wanted for as long as the freezer's open: that's where you flick from.
       const g4 = k.freezerGeo;
       const bi = needs.length && g4 && this.chestOpen > 0.9 ? Math.max(0, SHIFT_FLAVORS.indexOf(needs[0]?.flavor ?? 'beef')) : -1;

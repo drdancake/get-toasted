@@ -1717,3 +1717,30 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .sling-coach.flick u { top: -104px; font-size: 15px; padding: 5px 14px; animation: none; }
 @keyframes coach-ring-up { 0% { transform: scale(0.5); opacity: 0; } 12% { transform: scale(1); opacity: 1; } 30% { transform: scale(1); opacity: 1; } 60% { transform: translate(8px, -120px) scale(1); opacity: 0.9; } 70%, 100% { transform: translate(10px, -150px) scale(1.4); opacity: 0; } }
 @keyframes coach-finger-up { 0% { transform: scale(1.3); opacity: 0; } 12% { transform: scale(1); opacity: 1; } 30% { transform: scale(0.92); opacity: 1; } 60% { transform: translate(8px, -120px) scale(0.92); opacity: 0.9; } 70%, 100% { transform: translate(10px, -150px) scale(1.3); opacity: 0; } }
+
+/* ---- The freezer is a freezer (2026-12-02): white enamel and a chrome handle, not a neon button; cold air when it's open ---- */
+.stage-ui .station-bar .freezer-btn { background: linear-gradient(#ffffff, #f1f5f7 55%, #dbe3e8) !important; border-top: 5px solid #c9d2d8 !important; border-radius: 14px 14px 0 0;
+  box-shadow: inset 0 3px 0 #fff, inset 0 -10px 14px #b9c6ce66, 0 -5px 14px #0006 !important; animation: none; }
+.stage-ui .station-bar .freezer-btn span { color: #1f6f4a; text-shadow: 0 1px 0 #fff; letter-spacing: 5px; }
+.stage-ui .station-bar .freezer-btn i { background: linear-gradient(#f7fafb, #9aa7b0 55%, #6f7c85) !important; height: 10px; border-radius: 5px; box-shadow: 0 2px 0 #0003, inset 0 1px 0 #fff; }
+.stage-ui .station-bar .freezer-btn::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 7px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #1f9d55 0 33%, #fff 33% 66%, #d7282f 66%); opacity: 0.85; }
+.stage-ui .station-bar .freezer-btn.glow { animation: freezer-lid-call 0.7s ease-in-out infinite alternate; }
+@keyframes freezer-lid-call { from { box-shadow: inset 0 3px 0 #fff, 0 -5px 14px #0006; } to { box-shadow: inset 0 3px 0 #fff, 0 -8px 26px 6px #bfe9ffcc; } }
+.freezer-fog { position: absolute; left: 0; top: 0; width: 100%; height: 0; pointer-events: none; z-index: 3; }
+.freezer-fog[hidden] { display: none; }
+.freezer-fog i { position: absolute; top: -40px; width: 46%; height: 110px; border-radius: 50%; background: radial-gradient(closest-side, #ffffff, #cfe6f5dd 45%, #a9cfe600); filter: blur(8px); animation: fog-roll 4.2s ease-out infinite; opacity: 0; }
+.freezer-fog i:nth-child(1) { left: -8%; animation-delay: 0s; }
+.freezer-fog i:nth-child(2) { left: 22%; animation-delay: -1.1s; animation-duration: 5s; }
+.freezer-fog i:nth-child(3) { left: 52%; animation-delay: -2.3s; }
+.freezer-fog i:nth-child(4) { left: 64%; animation-delay: -3.2s; animation-duration: 4.8s; }
+.freezer-fog i:nth-child(5) { left: 8%; animation-delay: -2.9s; animation-duration: 5.6s; }
+@keyframes fog-roll { 0% { transform: translate(0, 40px) scale(0.6); opacity: 0; } 20% { opacity: 0.95; } 60% { opacity: 0.6; } 100% { transform: translate(18px, -150px) scale(1.7); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .freezer-fog i { animation: none; opacity: 0.4; } }
+/* ---- The grab: which prototype is on, and the grip's number ---- */
+.grab-chip { position: absolute; left: 50%; top: calc(58px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; pointer-events: auto; padding: 6px 12px; border-radius: 999px; border: 2px solid #ffd23f;
+  background: #1a110dee; color: #ffd23f; font-weight: 900; font-size: 11px; letter-spacing: 1px; white-space: nowrap; }
+.grab-chip[hidden] { display: none; }
+.count-tag.hand.grip { font-size: 30px; padding: 4px 16px; }
+.sling-coach.grab b, .sling-coach.grab i { animation: coach-tap 1.4s ease-in-out infinite; }
+.sling-coach.grab u { top: -104px; font-size: 13px; padding: 5px 12px; animation: none; }
+@keyframes coach-tap { 0%, 100% { transform: scale(1.25); opacity: 0.2; } 50% { transform: scale(0.9); opacity: 1; } }
