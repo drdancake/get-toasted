@@ -456,7 +456,7 @@ export class SideView {
     this.plungerEl.addEventListener('pointerup', fire);
     this.plungerEl.addEventListener('pointercancel', fire);
     this.coachEl = el('div', 'sling-coach', this.dom);
-    this.coachEl.innerHTML = '<i></i><b></b><u>HOLD · PULL BACK · LET GO</u>';
+    this.coachEl.innerHTML = '<i></i><b></b><u>PRESS · PULL BACK FOR MORE · LET GO</u>';
     this.coachEl.hidden = true;
     this.slingFx = el('div', 'sling-fx', this.dom);
     this.slingFx.innerHTML = '<div class="sling-tip"></div>';
@@ -858,7 +858,7 @@ export class SideView {
         const aiming = sa.armed;
         // A handful, pulled back and let go: you've got it. A lone tap gets told there's more to it.
         if (aiming && s.n > 1) this.slingLearned = true;
-        else if (!this.slingLearned) this.k.say('Hold the bin to grab a handful · pull back to aim · let go');
+        else if (!this.slingLearned) this.k.say('Press the bin and pull back: the further you pull, the more you grab');
         let aim: { x: number; y: number } | null = null;
         if (aiming) {
           // The basket the arc ends on is the one they're for: it's out and loading. No basket there, and they land on the floor.
@@ -1222,13 +1222,20 @@ export class SideView {
     this.handTag.hidden = !hold;
     let dots = 0;
     if (hold && k.freezerGeo) {
-      if (performance.now() >= hold.next && hold.n < FREEZER.handMax) {
-        hold.next += FREEZER.gatherEvery * 1000;
-        hold.n++;
-        this.bagSquash[hold.bin] = 1;
-        sfx.catch(hold.n);
-      }
       const want = k.handTarget(hold.bin);
+      // How many is how far you've pulled: nothing counts up on its own, and the order's number is a wide notch.
+      let left = Math.hypot(hold.x - hold.x0, hold.y - hold.y0) - FREEZER.pullStart;
+      let n = 1;
+      while (left >= 0 && n < FREEZER.handMax) {
+        n++;
+        left -= n === want ? FREEZER.pullAtTarget : FREEZER.pullPerRav;
+      }
+      if (n !== hold.n) {
+        hold.n = n;
+        this.bagSquash[hold.bin] = 1;
+        sfx.catch(n);
+        haptic(n === want ? 14 : 4);
+      }
       const text = String(hold.n);
       if (this.handTag.textContent !== text) this.handTag.textContent = text;
       const cls = `count-tag hand ${want && hold.n === want ? 'hit' : want && hold.n > want ? 'over' : ''}`;
@@ -1246,7 +1253,7 @@ export class SideView {
       this.archSling.hold(dt, fw.x, fw.y, hold.n, want && hold.n === want ? 'hit' : want && hold.n > want ? 'over' : '');
       const tip = this.slingFx.children[0] as HTMLElement | undefined;
       if (tip) {
-        const text = sa.armed ? (sa.slot === null ? 'NO BASKET THERE' : 'LET GO!') : 'PULL BACK TO AIM';
+        const text = sa.armed ? (sa.slot === null ? 'NO BASKET THERE' : want && hold.n === want ? 'THAT’S IT · LET GO!' : 'LET GO!') : 'PULL BACK FOR MORE';
         if (tip.textContent !== text) tip.textContent = text;
         tip.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, hold.x))}px`;
         // (Right over your finger, where you're looking.)
