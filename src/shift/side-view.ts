@@ -1,3 +1,4 @@
+import { ArchSling } from '../render/arch';
 import * as THREE from 'three';
 import { FLAVORS, SHIFT_FLAVORS } from '../config/flavors';
 import { ARRIVE, FREEZER, PASS, PLATE, STATION, STAGE, BENCH } from '../config/shift';
@@ -185,7 +186,9 @@ export class SideView {
   private handTag!: HTMLElement;
   /** The Arch, its rubber band and the pouch under your finger. */
   private slingFx!: HTMLElement;
-  private slingN = 0;
+  /** The Arch itself, its tricolor band and the cup: real things in the freezer's scene. */
+  private archSling = new ArchSling(FREEZER.archSize);
+  private archUp = false;
   /** The shooter lane: which bin's ravs are in it and how many; and the plunger being pulled. */
   private lane = { bin: -1, n: 0 };
   private pull: { id: number; y0: number; power: number; target: number } | null = null;
@@ -366,6 +369,7 @@ export class SideView {
     this.scene.add(key);
     this.scene.add(this.fixtures, this.particles.mesh);
     this.ravs = new RavMeshes(this.scene);
+    this.scene.add(this.archSling.group);
     this.top = new FreezerTop(k);
     this.top.onCatch = (n, x, y) => pop(String(n), x, y);
     for (let i = 0; i < FREEZER.maxBaskets; i++) {
@@ -449,7 +453,7 @@ export class SideView {
     this.plungerEl.addEventListener('pointerup', fire);
     this.plungerEl.addEventListener('pointercancel', fire);
     this.slingFx = el('div', 'sling-fx', this.dom);
-    this.slingFx.innerHTML = '<svg><path class="band"/><path class="arch-shadow"/><path class="arch"/><path class="arch-shine"/></svg><div class="pouch"></div><div class="sling-tip"></div>';
+    this.slingFx.innerHTML = '<div class="sling-tip"></div>';
     this.slingFx.hidden = true;
     this.handTag = el('div', 'count-tag hand', this.dom);
     this.handTag.hidden = true;
@@ -1223,35 +1227,21 @@ export class SideView {
       const sa = this.slingAim(hold);
       // The number rides beside the pouch, on the side away from the throw, where a thumb doesn't cover it.
       this.handTag.style.transform = `translate(-50%, -50%) translate(${Math.max(46, Math.min(window.innerWidth - 46, hold.x + (hold.x > window.innerWidth / 2 ? -78 : 78)))}px, ${hold.y - 30}px)`;
-      // The Arch stands where you pressed; the band runs from its feet to the pouch under your finger.
+      // The Arch stands on the bin you pressed, and the cup is under your finger.
       const ax = hold.x0;
-      const ay = hold.y0 - 6;
-      const paths = this.slingFx.querySelectorAll('path');
-      const arch = `M ${ax - 46} ${ay} C ${ax - 40} ${ay - 150}, ${ax + 40} ${ay - 150}, ${ax + 46} ${ay}`;
-      paths[0]?.setAttribute('d', `M ${ax - 46} ${ay - 4} L ${hold.x} ${hold.y} L ${ax + 46} ${ay - 4}`);
-      paths[1]?.setAttribute('d', arch);
-      paths[2]?.setAttribute('d', arch);
-      paths[3]?.setAttribute('d', arch);
-      const pouch = this.slingFx.children[1] as HTMLElement | undefined;
-      const tip = this.slingFx.children[2] as HTMLElement | undefined;
-      if (pouch) {
-        const size = 62 + Math.min(12, hold.n) * 5;
-        pouch.style.width = pouch.style.height = `${size}px`;
-        pouch.style.transform = `translate(-50%, -50%) translate(${hold.x}px, ${hold.y}px)`;
-        pouch.classList.toggle('hit', !!want && hold.n === want);
-        pouch.classList.toggle('over', !!want && hold.n > want);
-        if (this.slingN !== hold.n) {
-          this.slingN = hold.n;
-          pouch.classList.remove('swell');
-          void pouch.offsetWidth;
-          pouch.classList.add('swell');
-        }
+      const g3 = k.freezerGeo;
+      if (!this.archUp) {
+        this.archUp = true;
+        this.archSling.show(g3.bagX[hold.bin] ?? 0, (g3.bagYs?.[hold.bin] ?? g3.bagY) + FREEZER.archUp, 1.1);
       }
+      const fw = this.worldAt(hold.x / window.innerWidth, hold.y / window.innerHeight);
+      this.archSling.hold(dt, fw.x, fw.y, hold.n, want && hold.n === want ? 'hit' : want && hold.n > want ? 'over' : '');
+      const tip = this.slingFx.children[0] as HTMLElement | undefined;
       if (tip) {
         const text = sa.armed ? (sa.slot === null ? 'NO BASKET THERE' : 'LET GO!') : 'PULL BACK TO AIM';
         if (tip.textContent !== text) tip.textContent = text;
         tip.style.left = `${Math.max(90, Math.min(window.innerWidth - 90, ax))}px`;
-        tip.style.top = `${ay - 150}px`;
+        tip.style.top = `${Math.max(70, this.project(g3.bagX[hold.bin] ?? 0, (g3.bagYs?.[hold.bin] ?? g3.bagY) + FREEZER.archUp + FREEZER.archSize).y - 26)}px`;
         tip.classList.toggle('go', sa.armed && sa.slot !== null);
       }
       if (sa.armed) {
@@ -1276,6 +1266,12 @@ export class SideView {
       }
     }
     if (this.slingFx.hidden === !!hold) this.slingFx.hidden = !hold;
+    // Let go (or put away): the band snaps back, the Arch twangs and sinks.
+    if (!hold && this.archUp) {
+      this.archUp = false;
+      this.archSling.release();
+    }
+    if (!hold) this.archSling.idle(dt);
     for (let i = dots; i < this.aimDots.length; i++) {
       const d = this.aimDots[i];
       if (d && !d.hidden) d.hidden = true;

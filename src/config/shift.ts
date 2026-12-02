@@ -59,6 +59,9 @@ export const FREEZER = {
    * and the band stretches; they'll fly the opposite way, this many times as far sideways as you pulled.
    */
   slingGain: 2.4,
+  /** How tall (and wide) the Arch stands, in world units, and how far up the bin it's planted. */
+  archSize: 3.7,
+  archUp: 0.7,
   /** Seconds between ravs joining the handful while you hold, and the most a hand holds. */
   gatherEvery: 0.242,
   handMax: 12,
