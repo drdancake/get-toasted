@@ -556,7 +556,12 @@ export class ExpoView {
           // What it's still short, by flavor: nobody should have to hold the count in their head.
           const short = ref.i.lines.map((l) => ({ l, n: l.count - b.ravs.filter((r) => r.flavor === l.flavor).length })).filter((x) => x.n > 0);
           const needs = short.map((x) => `${x.n} ${FLAVORS[x.l.flavor].short}`).join(' + ');
-          if (issues.length && !b.ravs.length) el('div', 'xbox-status', node).textContent = issues.join(' · ');
+          // What it's waiting on, as a picture: an empty cup in the sauce's color.
+          const others = issues.filter((x) => !x.startsWith('needs ') || x === 'needs paper');
+          if (need.length && !others.length && !b.ravs.length) {
+            const st = el('div', 'xbox-status icons', node);
+            st.innerHTML = need.map((s) => `<i class="need-cup ${s}"></i>`).join('');
+          } else if (issues.length && !b.ravs.length) el('div', 'xbox-status', node).textContent = issues.join(' · ');
           else if (needs) el('div', 'xbox-status need', node).textContent = `needs ${needs}`;
           else el('div', 'xbox-status ready go', node).textContent = 'TAP TO DRESS';
         }
@@ -578,8 +583,9 @@ export class ExpoView {
           // Named and waiting on a cup: the box says "needs marinara", so the box is where you ask for it.
           const it = this.k.itemFor(b);
           const need = it ? saucesFor(it.item).filter((s) => !b.sauces.includes(s)) : [];
-          if (need[0]) this.onSauce?.(need[0], node.getBoundingClientRect());
-          else haptic(3);
+          // (Tapping the box doesn't pour: Dan, 2026-12-02, "tapping the box and that leading to the marinara filling didn't make sense". The pan that's wanted glows.)
+          void need;
+          haptic(3);
         }
         else if (this.onLabel && this.k.unboxedItems().length) this.onLabel(b);
         else this.openPicker(b);

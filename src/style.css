@@ -1644,4 +1644,38 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
   border: 2px solid #fff3e0; transform: translate(-50%, -50%); }
 .sling-fx .sling-tip.go { background: #ffd23f; color: #2a1d12; border-color: #2a1d12; box-shadow: 0 0 18px #ffd23f; }
 /* Before you've touched anything in the open freezer: the bin that's wanted says how. */
-.need-bar::after { content: 'HOLD A BIN TO GRAB · PULL BACK · LET GO'; display: block; margin-top: 6px; font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #fff3e0; text-shadow: 0 2px 0 #2a1d12; text-align: center; }
+.need-bar::after { content: none; display: block; margin-top: 6px; font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #fff3e0; text-shadow: 0 2px 0 #2a1d12; text-align: center; }
+
+/* ---- From Dan's notes, 2026-12-02 (third round) ---- */
+/* The shift's banner sits over the fryers, not over the tickets you need to read, and it lets touches through. */
+.level-banner { top: 56%; pointer-events: none; }
+/* The pour: the ring is a frame round a real ladle and cup, which are drawn in the game's canvas behind it. */
+.pour-ring.rig { background: conic-gradient(from 0deg, transparent 0 var(--g0), #ffd23f var(--g0) var(--g1), transparent var(--g1)), conic-gradient(var(--sauce) var(--p), #2a1d12cc 0);
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 82%, #000 83%); mask: radial-gradient(circle closest-side, transparent 0 82%, #000 83%);
+  box-shadow: none; filter: drop-shadow(0 0 8px var(--sauce)) drop-shadow(0 4px 0 #2a1d12); display: block; }
+.pour-ring.rig i { -webkit-mask: none; mask: none; background: conic-gradient(from 0deg, transparent 0 calc(var(--p) - 3deg), #fff calc(var(--p) - 3deg) var(--p), transparent var(--p)); }
+.pour-ring.rig b { display: none; }
+.pour-ring.rig.gold { filter: drop-shadow(0 0 16px #ffd23f) drop-shadow(0 4px 0 #2a1d12); }
+.pour-ring.rig.hit { filter: drop-shadow(0 0 24px #ffd23f); }
+.pour-ring.rig.miss { filter: drop-shadow(0 0 14px #ff3b30); }
+/* What a box is waiting on, as a picture: an empty cup in the sauce's color. */
+.xbox-status.icons { background: #2a1d12; padding: 3px 8px; display: flex; gap: 5px; align-items: center; box-shadow: 0 0 8px #000a; animation: ring-pop 0.6s ease-in-out infinite alternate; }
+.need-cup { display: block; width: 18px; height: 16px; clip-path: polygon(0 0, 100% 0, 82% 100%, 18% 100%); background: var(--c, #e23b2e); border-top: 3px solid #fff; --c: #e23b2e; }
+.need-cup.ranch { --c: #f3f0df; } .need-cup.mascarpone { --c: #c98bd6; }
+.sauce-pan.wanted { animation: pan-call 0.55s ease-in-out infinite alternate; }
+@keyframes pan-call { from { filter: none; } to { filter: drop-shadow(0 0 10px #ffd23f) drop-shadow(0 0 3px #fff) brightness(1.12); } }
+/* The ghost hand that shows the slingshot: press and hold on the bin, pull back, let go. */
+.sling-coach { position: absolute; left: 0; top: 0; z-index: 12; width: 0; height: 0; pointer-events: none; }
+.sling-coach[hidden] { display: none; }
+.sling-coach i { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; border: 5px solid #ffd23f; box-shadow: 0 0 16px #ffd23f; animation: coach-ring 2.6s ease-in-out infinite; }
+.sling-coach b { position: absolute; left: -17px; top: -17px; width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 38% 32%, #ffe9d6, #e7b08a 60%, #b9785a); border: 3px solid #2a1d12;
+  box-shadow: 0 4px 0 #2a1d1299; animation: coach-finger 2.6s ease-in-out infinite; }
+.sling-coach u { position: absolute; left: 0; top: -66px; transform: translateX(-50%); padding: 3px 10px; border-radius: 999px; background: #1a110dee; color: #ffd23f; border: 2px solid #ffd23f; text-decoration: none; font-weight: 900; font-size: 13px; letter-spacing: 1px; white-space: nowrap;
+  animation: coach-word 2.6s steps(1) infinite; }
+.sling-coach u::after { content: ''; }
+@keyframes coach-ring { 0% { transform: scale(0.5); opacity: 0; } 8% { transform: scale(0.6); opacity: 1; } 42% { transform: scale(1.25); opacity: 1; } 72% { transform: translate(-14px, 62px) scale(1.25); opacity: 1; } 78%, 100% { transform: translate(-14px, 62px) scale(1.5); opacity: 0; } }
+@keyframes coach-finger { 0% { transform: scale(1.3); opacity: 0; } 8% { transform: scale(1); opacity: 1; } 42% { transform: scale(0.92); opacity: 1; } 72% { transform: translate(-14px, 62px) scale(0.92); opacity: 1; } 78%, 100% { transform: translate(-14px, 62px) scale(1.4); opacity: 0; } }
+@keyframes coach-word { 0% { opacity: 1; } 78% { opacity: 0; } }
+.sling-coach u { animation: coach-word 2.6s steps(1) infinite, coach-text 2.6s steps(1) infinite; }
+@keyframes coach-text { 0% { font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .sling-coach i, .sling-coach b { animation: none; } }

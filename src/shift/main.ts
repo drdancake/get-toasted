@@ -222,7 +222,8 @@ const fillFrom = (sauce: 'marinara' | 'ranch' | 'mascarpone', at?: DOMRect) => {
     // (Poured to order: with a cup this quick there's nothing to make ahead.)
     if (!box) return k.say('Sauce is poured to order: get a box out and named first');
     const pan = document.querySelector<HTMLElement>(`.sauce-pan.${sauce === 'marinara' ? 'marinara' : 'cold'}`);
-    const over = at ?? pan?.getBoundingClientRect();
+    void at;
+    const over = pan?.getBoundingClientRect();
     if (over && !quickPour.active) quickPour.start(sauce, box, over);
     return;
   }
@@ -341,6 +342,7 @@ const feedback = new Feedback(
         if (stageOn || k.scene === 'freezer' || k.scene === 'pass') side.render(renderer, 0);
         ladle.renderInto(renderer);
         boxFocus.renderInto(renderer);
+  quickPour.renderInto(renderer);
         const out = document.createElement('canvas');
         const w = 360;
         out.width = w;
@@ -696,6 +698,7 @@ function frame(t: number) {
   document.body.classList.toggle('saucing', ladle.isOpen());
   ladle.renderInto(renderer);
   boxFocus.renderInto(renderer);
+  quickPour.renderInto(renderer);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -752,6 +755,10 @@ window.setInterval(() => {
   stageBtn.hidden = k.phase !== 'title';
   musicBtn.hidden = !BEAT.enabled || k.phase !== 'title';
   pulseBtn.hidden = k.phase !== 'title' || demo.on;
+  // A pan whose sauce some box is waiting on calls for you.
+  const wanted = k.phase === 'playing' ? k.saucesWanted() : [];
+  document.querySelector('.sauce-pan.marinara')?.classList.toggle('wanted', wanted.includes('marinara'));
+  document.querySelector('.sauce-pan.cold')?.classList.toggle('wanted', wanted.includes('ranch') || wanted.includes('mascarpone'));
   document.body.classList.toggle('no-beat', !BEAT.enabled && !pulse.running);
   document.body.classList.toggle('demo-on', demo.on);
 }, 300);
