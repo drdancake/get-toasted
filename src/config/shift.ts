@@ -410,6 +410,8 @@ export const PLATE = {
   /** The bowl and boxes only shed ravs over the rim when moving faster than this (a hard toss). */
   // (Was 3. The bowl now says SHAKE THE BOWL to someone who's never done it: a keen shake mustn't cost them the batch.)
   spillSpeed: 7,
+  /** How high in the (solid) salt bowl its contents are drawn, so they show over the rim (world units). */
+  bowlHeap: 0.85,
   /** Boxes the metal table shows at once. */
   tableMax: 4,
   /** Pouring into a box: tipped past this (0..1) ravs start coming out, up to this many a second. */
