@@ -66,16 +66,25 @@ export const FREEZER = {
    * timing"). The first rav is yours at the press; past `pullStart` px each `pullPerRav` px adds one,
    * and the number the order wants is a wider notch (`pullAtTarget` px) so it's easy to stop on.
    */
-  pullStart: 18,
+  pullStart: 14,
   /**
    * The pull is a curve (Dan, the same day: "first few ravs pull back further... as the amount increases the
    * pullback is more sensitive"): the second rav takes `pullFirst` px, each one after takes `pullDecay` times
    * the one before, never less than `pullMin`; the order's number is `pullTargetWide` times its width.
    */
-  pullFirst: 30,
-  pullDecay: 0.8,
-  pullMin: 8,
-  pullTargetWide: 2.2,
+  // (Recalibrated, Dan 2026-12-02: "the first rav requires you to pull back (x) pixels, the next is fewer, and less
+  // and less on a curve up to a cap... so that it's consistent (skill mastery means muscle memory for an amount of
+  // ravs)". So the notches never move: the order's number is no wider than its turn any more, and a full hand of
+  // twelve is 14 + about 157 px of pull. Six is always at the same place under your thumb, and so is ten.)
+  // (Six sits about 87 px back and ten about 124: a phone has only about 110 px under the bins, so ten is a pull
+  // down and to one side. Which side picks the basket: see slingAim.)
+  pullFirst: 20,
+  pullDecay: 0.88,
+  pullMin: 7,
+  /** You have to pull this far past a notch's edge (px) before the count changes: it doesn't flicker on the line. */
+  pullSticky: 3,
+  /** Counts that get a marker along the pull while you hold (the usual order sizes, and a full hand). */
+  pullMarks: [6, 10, 12] as readonly number[],
   /** How tall (and wide) the Arch stands, in world units, and how far up the bin it's planted. */
   archSize: 3.7,
   archUp: 0.7,

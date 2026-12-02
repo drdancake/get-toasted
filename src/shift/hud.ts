@@ -61,6 +61,8 @@ export class ShiftHud {
   private patienceFill!: HTMLElement;
   private viralBanner!: HTMLElement;
   private attractTimer = 0;
+  /** The shift whose last call has been announced. */
+  private lastCallFor = -1;
   private rail: HTMLElement;
   private tickets = new Map<number, { card: HTMLElement; bar: HTMLElement; marble: HTMLElement; x: number; born: number; w?: number; name: string; lines: (TicketLine & { item: number })[]; left: number; flag?: string }>();
   private pileEl!: HTMLElement;
@@ -733,8 +735,21 @@ export class ShiftHud {
     void hi;
     // The shift's clock, and which shift it is. (It goes red for last call.)
     const left = Math.ceil(k.shiftLeft);
-    const clockText = k.prep ? '' : `SHIFT ${k.shift} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    // The clock runs down to close: the moment the last order can come in. After that it's last call, and the shift is over when the rail's clear.
+    const toClose = Math.max(0, left - SHIFT.lastCall);
+    const last = !k.prep && left <= SHIFT.lastCall && k.phase === 'playing';
+    const clockText = k.prep ? '' : last ? `SHIFT ${k.shift} · LAST CALL` : `SHIFT ${k.shift} · ${Math.floor(toClose / 60)}:${String(toClose % 60).padStart(2, '0')}`;
     if (this.best.textContent !== clockText) this.best.textContent = clockText;
+    if (last && this.lastCallFor !== k.shift) {
+      this.lastCallFor = k.shift;
+      document.querySelector('.level-banner')?.remove();
+      const banner = el('div', 'level-banner last', this.screen.parentElement ?? document.body);
+      banner.innerHTML = '<i>LAST CALL</i><b>NO NEW ORDERS · CLEAR THE RAIL</b>';
+      window.setTimeout(() => banner.remove(), 3200);
+      sfx.golden();
+      haptic(30);
+    }
+    if (!last && k.time < 5) this.lastCallFor = -1;
     this.best.classList.toggle('beat', !k.prep && left <= SHIFT.lastCall && k.phase === 'playing');
     const mult = k.multiplier;
     // (The chip is for a streak or a groove: the shift's own pay rate is always on, and isn't news.)
