@@ -57,6 +57,20 @@ export const FREEZER = {
    */
   sling: true,
   /**
+   * The flick (Dan, 2026-12-02, after a fresh review of the slingshot: "I can't see the slingshot at all really while
+   * using my finger... it's not clear what I'm meant to do"). The pull-back sent the thumb down into the bottom of the
+   * screen, over the slingshot itself, while everything worth watching was 300 px above it; and the count lived in
+   * notches a few pixels wide. With this on, the finger goes the way the food goes: flick up from a bin and a handful
+   * (`flickHandful`) flies the way you flicked; a tap tosses one. Six is two flicks. Ten is three and a tap. The count is
+   * on the basket, where they land. The Arch stands over the bin that's wanted the whole time the freezer's open, and
+   * they fly out through it. Off, it's the pull-back slingshot again.
+   */
+  flick: true,
+  /** How far up (px) a drag has to go to be a flick rather than a tap. */
+  flickPx: 16,
+  /** How many a flick throws. */
+  flickHandful: 3,
+  /**
    * The Arch slingshot. Everything happens where your finger is: press a bin and a little Gateway Arch
    * pops up over it with a rubber band; the pouch under your finger swells as ravs pile in. Pull back
    * and the band stretches; they'll fly the opposite way, this many times as far sideways as you pulled.
