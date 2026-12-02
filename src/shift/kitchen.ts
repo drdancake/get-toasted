@@ -6,7 +6,7 @@ import { BEST_SCORE_KEY, FRYERS, SCORING, SLOTS_PER_FRYER } from '../config/game
 import { MENU, PRESENTATION, RAV_PRICE, REPUTATION, TIPS } from '../config/money';
 import { NAMES } from '../config/names';
 import { EXPO, FREEZER, PLATE, SAUCE, SHIFT_TICKETS, STATION, TIMER_BEEP_EVERY, TIMER_CHANNELS, STAGE } from '../config/shift';
-import { BASKET, BOX } from '../config/toss';
+import { BASKET, BOX, WORLD } from '../config/toss';
 import { isFailure, landmarks, qualityAt } from '../game/doneness';
 import type { Quality } from '../game/types';
 import { Container, damp, newRav, type PhysEvent, PhysWorld, rand, type Rav } from './physics';
@@ -408,6 +408,34 @@ export class Kitchen {
   carrying: Basket[] = [];
   /** The baskets in your hands in the current side scene (freezer: several, pass: one). */
   hands: Basket[] = [];
+  /** The basket being loaded in the freezer: the one you touched last (or the last one you grabbed). Ravs fly to it. */
+  activeHand: Basket | null = null;
+
+  /** That basket, if it's still in your hands; otherwise the newest one there. */
+  get loading(): Basket | null {
+    return this.activeHand && this.hands.includes(this.activeHand) ? this.activeHand : (this.hands.at(-1) ?? null);
+  }
+
+  /** How many of this basket's flavor the open orders still want (for the count over it). */
+  countFor(b: Basket): { have: number; need: number; flavor: FlavorId | null } {
+    const f = b.flavor && b.flavor !== 'mixed' ? b.flavor : null;
+    const flavor = f ?? this.freezerNeeds()[0]?.flavor ?? null;
+    if (!flavor) return { have: b.ravs.length, need: 0, flavor };
+    // The number to hit is the next whole order: with two sixes up it reads 6, and past six it reads 12 (one basket for both is a fine move).
+    const left = this.freezerNeed(flavor);
+    const counts = this.openItems().map((x) => x.item.lines.filter((l) => l.flavor === flavor).reduce((a, l) => a + l.count, 0)).filter((n) => n > 0);
+    const started = counts.reduce((a, n) => a + n, 0) - left;
+    let sum = 0;
+    let need = left;
+    for (const n of counts) {
+      sum += n;
+      if (sum - started >= Math.max(1, b.ravs.length)) {
+        need = sum - started;
+        break;
+      }
+    }
+    return { have: b.ravs.length, need, flavor };
+  }
   /** Boxes open on the board/table: prepped at expo, or plain ones set out at the pass. */
   board: Box[] = [];
   /** The silver salt bowl, and how much salt and tossing the ravs in it have had. */
@@ -1306,6 +1334,14 @@ export class Kitchen {
     r.vy = rand(FREEZER.hopVy[0] ?? 13.5, FREEZER.hopVy[1] ?? 15.5);
     // One stage: they arc up over the fryers, as high as the timers.
     if (this.stage) r.vy = Math.sqrt(2 * 22 * Math.max(1, (g.topY - g.bagY) * STAGE.hopTo)) * rand(0.96, 1.02);
+    // They fly to the basket you're loading: up, over, and down into it. (No air drag, so this is exact but for the scatter.)
+    const to = FREEZER.aimAssist ? this.loading : null;
+    if (to) {
+      const g22 = -WORLD.gravity;
+      const rise = to.y + BASKET.wall * 0.9 - r.y;
+      const t = (r.vy + Math.sqrt(Math.max(0, r.vy * r.vy - 2 * g22 * rise))) / g22;
+      if (t > 0.2) r.vx = (to.x - r.x) / t + rand(-FREEZER.aimScatter, FREEZER.aimScatter);
+    }
     r.va = rand(-8, 8);
     r.vt = rand(-5, 5);
     this.world.ravs.push(r);

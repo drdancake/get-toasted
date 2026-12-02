@@ -35,6 +35,20 @@ export const STATION = {
 };
 
 export const FREEZER = {
+  /**
+   * The freezer game is the count (Dan, 2026-12-02): can you put exactly six in the basket. So the
+   * ravs still launch and fly and rattle in, but they fly to the basket you're loading: you never
+   * have to chase them. This much sideways scatter is left so they don't all land on one spot.
+   */
+  aimAssist: true,
+  /** A basket you let go of in the freezer stays where it is (it used to go back on its bar the moment your finger left it), and touching a bin with no basket out brings one down by itself. */
+  parkBaskets: true,
+  /** How far above the bins a basket that comes down by itself waits (world units). */
+  parkAbove: 3.4,
+  aimScatter: 0.14,
+  /** Hold a bin and it keeps firing: after this long (seconds), one every this long (an eighth note). Let go on the number. */
+  streamAfter: 0.3,
+  streamEvery: 0.242,
   /** Bottom shelf the bins sit on, fraction of screen height from the top. A rav that falls back to it is dead. */
   shelfV: 0.85,
   /** Bin centers across the shelf (0..1). */

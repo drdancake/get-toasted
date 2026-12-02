@@ -176,6 +176,10 @@ export class SideView {
   private bagSquash: number[] = [];
   /** Each bin's lid: how far off it is (0 shut, 1 standing in front), and until when it stays off. */
   private binOpen: number[] = [];
+  /** The count over the basket you're loading. */
+  private countTag!: HTMLElement;
+  /** A bin being held down: it keeps firing. */
+  private stream: { bin: number; id: number; next: number } | null = null;
   /** A new flavor's bin, waiting to drop into the freezer (or dropping): which, how long it's been falling, and how far up it's drawn. */
   private binDrop: { i: number; t: number; off: number; landed: boolean } | null = null;
   private binOpenUntil: number[] = [];
@@ -359,6 +363,8 @@ export class SideView {
     this.freezerBar = el('div', 'scene-bar', this.dom);
     el('div', 'scene-hint', this.freezerBar).textContent = k.stage ? 'Grab a basket. Tap a bag. Catch. Lower it into the oil, or let go and it hangs back up.' : 'Grab a basket off its bar. Tap a bag. Catch. Let go and it hangs back up.';
     this.needBar = el('div', 'need-bar', this.dom);
+    this.countTag = el('div', 'count-tag', this.dom);
+    this.countTag.hidden = true;
     this.viewBtn = el('button', 'scene-btn view-btn', this.freezerBar);
     this.viewBtn.hidden = true;
     this.viewBtn.addEventListener('pointerdown', (e) => {
@@ -564,6 +570,20 @@ export class SideView {
       }
       if (this.topMode) return this.top.down(e);
       const p = this.worldAt(e.clientX / window.innerWidth, e.clientY / window.innerHeight);
+      // In the freezer, the basket you touch is the one you're loading.
+      if (k.scene === 'freezer') {
+        const near = k.hands.find((b) => Math.abs(p.x - b.x) < b.w * 0.7 && p.y > b.y - 0.4 && p.y < b.y + 2.2);
+        if (near) k.activeHand = near;
+        // One that's parked: it's in your hand again (to carry to a fryer, or to pick one out of it).
+        if (near && !near.held && ![...this.grips.values()].some((g) => g.kind === 'basket' && g.b === near)) {
+          const off = k.grab(near, p.x, p.y);
+          if (off) {
+            this.grips.set(e.pointerId, { kind: 'basket', b: near, dx: off.dx, dy: off.dy, hist: [{ x: p.x, y: p.y, t: e.timeStamp }], x0: e.clientX, y0: e.clientY, t0: e.timeStamp, moved: false });
+            haptic(6);
+            return;
+          }
+        }
+      }
       if (k.scene === 'pass') {
         // One stage: touch the fryers and you're back at the fryers (whatever's in the bowl waits);
         // the stage picks this same touch up.
@@ -599,7 +619,20 @@ export class SideView {
         });
         if (best >= 0) {
           this.lastBagTap = performance.now();
+          if (FREEZER.parkBaskets && !k.hands.length && k.freezerGeo) {
+            const g2 = k.freezerGeo;
+            for (let s = 0; s < k.slots.length && !k.hands.length; s++) {
+              const nb = k.takeFromBar(s, 0, 0);
+              if (!nb) continue;
+              k.grab(nb, nb.x, nb.y);
+              k.moveHand(nb, 0, g2.bagY + (g2.rowLift ?? 0) + FREEZER.parkAbove);
+              k.release(nb, 0, 0);
+              k.activeHand = nb;
+            }
+          }
           if (k.tapBag(best)) {
+            // (Held down, it keeps coming.)
+            this.stream = { bin: best, id: e.pointerId, next: performance.now() + FREEZER.streamAfter * 1000 };
             this.bagSquash[best] = 1;
             // Its lid comes off and stands in front while you're pulling from it.
             this.binOpenUntil[best] = performance.now() + FREEZER.binLidSeconds * 1000;
@@ -629,6 +662,7 @@ export class SideView {
       const nb = (oil !== null ? k.takeFromOil(oil) : null) ?? (slot === null ? null : k.takeFromBar(slot, p.x, p.y));
       const off = nb ? k.grab(nb, p.x, p.y) : null;
       if (nb && off) {
+        k.activeHand = nb;
         this.grips.set(e.pointerId, { kind: 'basket', b: nb, dx: off.dx, dy: off.dy, hist: [{ x: p.x, y: p.y, t: e.timeStamp }], x0: e.clientX, y0: e.clientY, t0: e.timeStamp, moved: true });
         haptic(8);
       }
@@ -680,6 +714,7 @@ export class SideView {
       }
     });
     const end = (e: PointerEvent) => {
+      if (this.stream?.id === e.pointerId) this.stream = null;
       if (this.topMode) return this.top.up(e);
       const g = this.grips.get(e.pointerId);
       if (!g) return;
@@ -696,7 +731,8 @@ export class SideView {
               k.pickOut(g.b, r);
               haptic(8);
             }
-            k.returnToBar(g.b);
+            // (It stays out: a tap chooses it, or takes one back out of it. It goes on its bar when you shut the lid.)
+            if (!FREEZER.parkBaskets) k.returnToBar(g.b);
             return;
           }
           if (g.pour) {
@@ -709,7 +745,7 @@ export class SideView {
           // Freezer: let go down in a fryer and it's in the oil; anywhere else it goes back on its bar.
           const oil = k.scene === 'freezer' && had ? (this.oilSlotFor?.(g.b.x, g.b.y) ?? null) : null;
           if (oil !== null && k.handToOil(g.b, oil)) haptic(14);
-          else k.returnToBar(g.b);
+          else if (!(FREEZER.parkBaskets && k.scene === 'freezer')) k.returnToBar(g.b);
           if (had && !g.b.ravs.length) haptic(12);
           break;
         }
@@ -966,6 +1002,35 @@ export class SideView {
     // One stage: this view also draws the bowl and shaker while you're just at the fryers.
     this.fixtures.visible = k.scene !== 'station';
     if (k.scene !== 'freezer') for (const b of this.bags) b.visible = false;
+    // A bin held down keeps firing, an eighth note apart: let go on the number.
+    if (this.stream) {
+      if (k.scene !== 'freezer' || k.phase !== 'playing') this.stream = null;
+      else if (performance.now() >= this.stream.next) {
+        this.stream.next += FREEZER.streamEvery * 1000;
+        if (k.tapBag(this.stream.bin)) {
+          this.bagSquash[this.stream.bin] = 1;
+          this.binOpenUntil[this.stream.bin] = performance.now() + FREEZER.binLidSeconds * 1000;
+        }
+      }
+    }
+    // The count, over the basket you're loading: big, gold on the number, red past it.
+    const loading = k.scene === 'freezer' && !k.freezerLeaving ? k.loading : null;
+    this.countTag.hidden = !loading;
+    if (loading) {
+      const c = k.countFor(loading);
+      const state = !c.need ? 'idle' : c.have === c.need ? 'hit' : c.have > c.need ? 'over' : '';
+      const text = c.need ? `${c.have}/${c.need}` : `${c.have}`;
+      if (this.countTag.textContent !== text) {
+        this.countTag.textContent = text;
+        this.countTag.classList.remove('tick');
+        void this.countTag.offsetWidth;
+        this.countTag.classList.add('tick');
+      }
+      const cls = `count-tag tick ${state}`;
+      if (this.countTag.className !== cls && !this.countTag.className.includes(` ${state}`)) this.countTag.className = cls;
+      const sp = this.project(loading.x, loading.y + 2.6);
+      this.countTag.style.transform = `translate(-50%, -50%) translate(${sp.x}px, ${sp.y}px)`;
+    }
     // The NEED bar: flavor chips counting down as you catch.
     this.needBar.hidden = k.scene !== 'freezer';
     if (k.scene === 'freezer') {

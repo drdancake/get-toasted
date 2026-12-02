@@ -1583,3 +1583,14 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .pour-ring b { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 11px; }
 .pour-ring.hit b, .pour-ring.ok b, .pour-ring.miss b { bottom: auto; top: 50%; margin-top: -9px; font-size: 15px; }
 .pour-ring.hit u, .pour-ring.ok u, .pour-ring.miss u { display: none; }
+
+/* ---- The freezer game is the count: a big number over the basket you're loading ---- */
+.count-tag { position: absolute; left: 0; top: 0; z-index: 8; pointer-events: none; min-width: 76px; padding: 4px 14px; border-radius: 999px; text-align: center;
+  font-weight: 900; font-size: 34px; line-height: 1.1; letter-spacing: 1px; font-variant-numeric: tabular-nums; color: #fff3e0; background: #1a110dee; border: 3px solid #4fc3ff;
+  box-shadow: 0 0 16px #4fc3ff, 0 5px 0 #2a1d12; text-shadow: 0 2px 0 #000; }
+.count-tag[hidden] { display: none; }
+.count-tag.tick { animation: count-tick 0.16s ease-out; }
+.count-tag.hit { color: #2a1d12; background: #ffd23f; border-color: #fff3a8; box-shadow: 0 0 0 4px #ffd23f66, 0 0 34px 8px #ffd23f, 0 5px 0 #2a1d12; text-shadow: none; }
+.count-tag.over { color: #fff; background: #d7282f; border-color: #ff8a84; box-shadow: 0 0 22px #ff3b30, 0 5px 0 #2a1d12; }
+.count-tag.idle { border-color: #ffffff55; box-shadow: 0 5px 0 #2a1d12; font-size: 24px; }
+@keyframes count-tick { from { filter: brightness(1.8); } to { filter: none; } }

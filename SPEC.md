@@ -224,7 +224,12 @@ Fryers in front (two Pitcos, four baskets; the Castle 350 is wings only, out of 
     - *The salt bowl is deeper.* Sixteen ravs overflowed it; the real one holds about twenty-five.
     - *The draining ring says DRAIN.*
     - *A trash can.* It comes out at the right edge while the tongs are in your hand; drop a rav in it and it's gone (it costs what the rav costs). He had an orphaned cooked rav holding a basket hostage and nowhere to put it.
-    - *Open, to design with Dan: the freezer.* "It's kind of cute but doesn't feel honed as a game... figure out what the skill we want to test is."
+    - *The freezer game is the count (agreed with Dan, 2026-12-02; built).* In the kitchen the skill is in the hand: can you grab exactly six. In the game it's the tap: can you count, or holding, can you stop on the number. The launching and the physics stay (he was worried about losing their charm). What changed:
+      - *Ravs fly to the basket you're loading.* They still arc up over the wall and rattle in, but nobody has to chase them (`FREEZER.aimAssist`).
+      - *A big count sits over that basket*: 4/6, gold on the number, red past it. With two sixes up it reads 6, then 12: one basket for both is a fine move.
+      - *Hold a bin and it streams*, an eighth note apart; let go on the number.
+      - *Baskets stay out.* Touch a bin with no basket out and one is chosen for you; a basket you let go of stays where it is until you shut the lid (it used to go back on its bar the moment your finger left it, which is why it was "unclear if you have to move baskets"). Touch another basket to load that one instead; drag one to a fryer to drop it. A tap on a basket still picks one rav back out, which is how you fix one too many.
+      - *Not done:* bringing the whole bin out to the fryer table for a big batch, which is what Dan does for real. It doesn't fit the one-screen stage yet.
   - *Pass 2, the backlog's story (next).* Online orders: when it's slow Matt turns them on; ASAP ones go straight to the rail, scheduled ones wait to the side with a pickup time and are best fired to finish as the guest arrives. Needs from Dan: what an online ticket looks like and where a scheduled one physically waits. And everything you can use next glows.
   - *Pass 3, the microgames.* Sauce, naming, plating and garnish each become a few-second burst: a big word, one gesture, a snap. Proposed: the quick gesture gets the order out, the old careful version is what a perfect looks like. Dan to confirm.
   - *Pass 4, the cabinet frame.* Attract reel, the scoreboard, stars per shift, a rush at last call.
