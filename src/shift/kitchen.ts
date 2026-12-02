@@ -1219,9 +1219,10 @@ export class Kitchen {
         r.state = 'in';
         r.lx = ((j % 4) - 1.5) * this.bowl.w * 0.17 + (Math.random() - 0.5) * 0.08;
         // (Dumped: they come down from above the rim all at once, the way you'd upend a basket.)
-        r.ly = 1.5 + Math.floor(i / 4) * 0.28 + Math.random() * 0.2;
+        // (They tumble out one after another as the basket tips, not all at once.)
+        r.ly = 1.9 + i * PASS.dumpStagger + Math.random() * 0.15;
         r.lvx = (Math.random() - 0.5) * 0.6;
-        r.lvy = -3;
+        r.lvy = -2.2;
         this.bowl.ravs.push(r);
       });
       this.events.push({ type: 'dump', count: b.ravs.length });
@@ -1381,6 +1382,27 @@ export class Kitchen {
     const flavor = SHIFT_FLAVORS[i];
     if (!flavor) return 0;
     return this.countFor({ ravs: [], flavor } as unknown as Basket).need;
+  }
+
+  /**
+   * What a grab of this flavor should bring up for the basket you're loading: the rest of the order you're on, a grip at
+   * most. The orders are the ones not in the oil yet, in ticket order; what's already in this basket (or on its way)
+   * counts, and nothing else does. So a ten is six then four, never six and six (Dan, 2026-12-02: "6 twice is 12 which
+   * means I'm making 2 more ravs than I need to"), and two spare ones cooking somewhere else don't shave the next order
+   * down to four ("that throws off my rhythm").
+   */
+  grabCount(flavor: FlavorId, pending: number, grip: number) {
+    const stages = this.itemStages();
+    const have = (this.loading?.ravs.filter((r) => r.flavor === flavor).length ?? 0) + pending;
+    let sum = 0;
+    for (const x of this.openItems()) {
+      if ((stages.get(x.item.id) ?? 0) >= 2) continue;
+      const n = x.item.lines.filter((l) => l.flavor === flavor).reduce((a, l) => a + l.count, 0);
+      if (!n) continue;
+      sum += n;
+      if (sum > have) return Math.min(grip, sum - have);
+    }
+    return 0;
   }
 
   takeFromBag(i: number) {
@@ -2898,6 +2920,9 @@ export class Kitchen {
     if (want) {
       const f = want.item.lines.find((l) => l.count)?.flavor ?? null;
       const ready = this.selected.length || this.carrying.length;
+      // (Every basket's busy: there's nothing to load. Don't send them to the freezer.)
+      const free = this.hands.length > 0 || this.hung.some((h) => h.length > 0) || this.hooked.some((b) => b && !b.ravs.length);
+      if (free)
       return {
         text: `${short(f)}: open the FREEZER, grab a basket, catch`,
         target: ready ? 'freezer' : 'bar',

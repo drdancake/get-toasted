@@ -305,6 +305,9 @@ export const PASS = {
    * "They're flying out and they don't know why." Nothing a player hasn't chosen to risk should cost them food.)
    */
   dumpInBowl: true,
+  /** How far above the last each rav starts when a basket's tipped into the bowl (so they pour out in a stream), and how long the basket takes to tip and go. */
+  dumpStagger: 0.34,
+  dumpSeconds: 1.1,
   /** How high above the bowl rim the basket comes in. */
   basketAbove: 0.9,
   /** A down-stroke at least this long, then back up, is one shake of salt. */

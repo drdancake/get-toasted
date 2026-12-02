@@ -25,7 +25,8 @@ export const BOX_FOCUS = {
   sugarSplat: 3.6,
   flakeRate: 140,
   /** Flakes of each garnish on a rav that count as dressed (parm and parsley, or sugar on each side). */
-  flakesPerRav: 8,
+  // (6, was 8, and the pinch falls wider: Dan, 2026-12-02, "it feels like I have to zig zag perfectly... should be a little wider radius around my finger".)
+  flakesPerRav: 6,
   /**
    * A pinch from the pan is one big handful for everything in front of you: this many flakes per
    * rav (at least pinchMin). It falls as you sweep (per world unit of travel), trickles a little if
@@ -35,7 +36,7 @@ export const BOX_FOCUS = {
   pinchMin: 300,
   pinchPerUnit: 34,
   pinchTrickle: 18,
-  pinchSpread: 0.2,
+  pinchSpread: 0.36,
   /** How far the lid stands open behind the box (radians). */
   openLid: Math.PI * 0.62,
   /** The line: the next box waits this far to the right and slides in over this many seconds. */

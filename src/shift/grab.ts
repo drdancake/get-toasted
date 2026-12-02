@@ -101,10 +101,11 @@ export class GrabGame {
   /** How many of this bin's food the basket still wants: one grip of it. Nothing wanted, and it's a small handful anyway. */
   private want(bin: number) {
     const flavor = SHIFT_FLAVORS[bin];
-    const need = this.host.k.freezerNeeds().find((n) => n.flavor === flavor);
-    const flying = this.heroes.filter((h) => h.bin === bin && h.state === 'caught').length;
-    const left = need ? need.need - need.have - flying : 0;
-    return left > 0 ? Math.min(FREEZER.grip, left) : 0;
+    if (!flavor) return 0;
+    const k = this.host.k;
+    // (On their way: grabbed and flying to the basket, or dropping the last little way into it.)
+    const pending = this.heroes.filter((h) => h.bin === bin && h.state === 'caught').length + k.world.ravs.filter((r) => r.flavor === flavor && r.state === 'air').length;
+    return k.grabCount(flavor, pending, FREEZER.grip);
   }
 
   private spawn(bin: number): Hero {
@@ -366,8 +367,8 @@ export class GrabGame {
     if (!this.hold) return null;
     const n = this.hold.n;
     const flavor = SHIFT_FLAVORS[this.hold.bin];
-    const need = this.host.k.freezerNeeds().find((x) => x.flavor === flavor);
-    const want = need ? Math.min(FREEZER.grip, need.need - need.have) : 0;
+    const want = flavor ? this.host.k.grabCount(flavor, 0, FREEZER.grip) + 0 : 0;
+    // (What the order wanted when you went in: the handful itself isn't in the basket yet.)
     return { n, want, x: Math.max(0.2, Math.min(0.8, this.hold.x / window.innerWidth)) * window.innerWidth, y: this.hold.y - FREEZER.gripLift, frac: Math.min(1, this.hold.t / (FREEZER.gripEvery * (FREEZER.grip - 1))) };
   }
 
