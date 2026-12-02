@@ -8,9 +8,10 @@ export const PULSE = {
   /** Where the on/off switch (title screen) is remembered on this machine. On unless switched off. */
   key: 'get-toasted.pulse',
   /** Beats a minute on the first shift, how much faster each shift after, and the ceiling. */
-  bpm: 124,
-  bpmPerShift: 2,
-  bpmMax: 136,
+  // (92: a hip hop tempo. Dan, 2026-12-02: "the rhythm is not correct. Focus on making a hip hop beat. Hip hop syncopation." It was 124.)
+  bpm: 92,
+  bpmPerShift: 1.5,
+  bpmMax: 102,
   /** How loud the beat is against the kitchen's own sounds (0..1). */
   volume: 0.62,
   /** Between shifts and while paused only a heartbeat is left, this loud. */
@@ -67,7 +68,17 @@ export const PULSE = {
    */
   band: true,
   /** How late the off-beat eighths land, as a fraction of a beat (0 is straight, 0.17 is a triplet shuffle). */
-  swing: 0.15,
+  // (MPC swing: the even sixteenths land a little late, about 58%. It was a triplet shuffle on the eighths, which is the wrong feel.)
+  swing: 0.045,
+  /**
+   * The beat, two bars long, as sixteenths (0 to 15). Boom bap: the snare is on two and four and never moves;
+   * the kick is what's syncopated, landing just before or after where you expect it.
+   */
+  kick: [[0, 7, 10], [0, 3, 10, 11]] as number[][],
+  snare: [4, 12],
+  /** Ghost snares (quiet), and the open hat, on the second bar only. */
+  ghost: [9, 15],
+  openHat: 14,
   /** The tune, a bar per row: the bass's root and the chord over it (notes as MIDI numbers, 60 = middle C). Eight bars, F major, a turnaround at the end. */
   chart: [
     { root: 41, chord: [57, 60, 62, 67] },

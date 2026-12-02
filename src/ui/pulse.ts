@@ -163,12 +163,16 @@ export class Pulse {
     }
   }
 
-  /** When this sixteenth is heard: the off-beat eighths land late, for the shuffle. */
+  /** When this sixteenth is heard: the even sixteenths (the "e" and the "a") land a little late. */
   private swung(n: number, d: number) {
-    return n % 4 === 2 ? d + this.spb * PULSE.swing : n % 2 === 1 ? d + this.spb * PULSE.swing * 0.5 : d;
+    return n % 2 === 1 ? d + this.spb * PULSE.swing : d;
   }
 
-  /** The band's part for this sixteenth: drums and bass always, the rest as they've earned their way in. */
+  /**
+   * The band's part for this sixteenth. A hip hop beat: boom bap drums and a bass that follows the kick,
+   * always; then electric piano, horns, organ and vibes as they've earned their way in, all of them sparse,
+   * leaving the gaps the kick lands in.
+   */
   private playBand(n: number, bar: number, d0: number, s: PulseState, reentry: boolean) {
     const V = PULSE.volume;
     const P = rawPerc;
@@ -177,52 +181,55 @@ export class Pulse {
     const c = chart[(bar - 1) % chart.length] ?? { root: 41, chord: [57, 60, 62, 67] };
     const next = chart[bar % chart.length] ?? c;
     const beat = this.spb;
-    // Drums: a two-and-four backbeat under a shuffled ride, the kick pushing the "and" of two.
-    if (n === 0 || n === 6 || n === 8) P.kick((n === 0 ? 1 : n === 6 ? 0.6 : 0.85) * V, d);
+    const second = bar % 2 === 0;
+    const kicks = PULSE.kick[second ? 1 : 0] ?? [0];
+    const kick = kicks.includes(n);
+    // Drums. The kick is the syncopation; the snare is the anchor.
+    if (kick) P.kick((n === 0 ? 1 : 0.86) * V, d);
     if (s.silent) return;
     if (reentry && n % 4 === 0) P.crash(0.6 * V, d);
-    const busy = s.tickets >= PULSE.busyTickets || s.lastCall;
-    if (n % 4 === 0) P.shaker(0.3 * V, d);
-    if (n % 4 === 2) P.shaker(0.52 * V, d);
-    if (busy && n % 4 === 3) P.shaker(0.18 * V, d);
-    if (n === 4 || n === 12) {
-      if (s.groove >= 0.25) P.snare((0.4 + 0.3 * s.groove) * V, d);
-      else P.rim(0.5 * V, d);
+    if (PULSE.snare.includes(n)) {
+      P.snare((0.62 + 0.25 * s.groove) * V, d);
+      P.rim(0.3 * V, d);
     }
-    if (n === 15 && bar % 2 === 0 && s.groove >= 0.25) P.snare(0.18 * V, d);
-    // Bass: the root on one, a push on the "and" of two, the fifth on three, and a walk up into the next bar.
+    if (second && PULSE.ghost.includes(n) && s.groove >= 0.2) P.snare(0.14 * V, d);
+    // Hats: eighths, the off-beats harder, with a pair of sixteenths skipping into the snare when it's busy.
+    const busy = s.tickets >= PULSE.busyTickets || s.lastCall;
+    if (n % 2 === 0 && !(second && n === PULSE.openHat)) P.hat((n % 4 === 2 ? 0.9 : 0.55) * V, d);
+    if (busy && (n === 3 || n === 11)) P.hat(0.4 * V, d);
+    if (second && n === PULSE.openHat) P.hat(0.9 * V, d, true);
+    // Bass: it sits on the kick. Long on the one, short and up the octave on the pushes, a slide into the next bar.
     const B = PULSE.mix.bass * V;
-    if (n === 0) bandNote('bass', c.root, beat * 1.3, B, d);
-    if (n === 6) bandNote('bass', c.root + 12, beat * 0.45, B * 0.8, d);
-    if (n === 8) bandNote('bass', c.root + 7, beat * 0.9, B * 0.9, d);
-    if (n === 12) bandNote('bass', c.root + (bar % 2 ? 9 : 4), beat * 0.45, B * 0.8, d);
-    if (n === 14) bandNote('bass', next.root + (next.root > c.root ? -1 : 1), beat * 0.4, B * 0.85, d);
-    // Electric piano, once there's a groove: the Charleston (one, and the "and" of two), and a push into every other bar.
+    if (kick) {
+      const i = kicks.indexOf(n);
+      const note = n === 0 ? c.root : i === kicks.length - 1 ? c.root + 7 : c.root + (second ? 10 : 12);
+      bandNote('bass', note, beat * (n === 0 ? 1.4 : 0.42), B * (n === 0 ? 1 : 0.85), d);
+    }
+    if (n === 14 && second) bandNote('bass', next.root + (next.root > c.root ? -2 : 2), beat * 0.4, B * 0.8, d);
+    // Electric piano, once there's a groove: one lazy chord a bar, behind the beat, and an answer on the second bar.
     if (s.groove >= PULSE.join.keys) {
       const K = PULSE.mix.keys * V * (0.6 + 0.4 * s.groove);
-      if (n === 0) for (const m of c.chord) bandNote('keys', m, beat * 0.5, K, d);
-      if (n === 6) for (const m of c.chord) bandNote('keys', m, beat * 0.9, K * 0.9, d);
-      if (n === 14 && bar % 2 === 0) for (const m of next.chord) bandNote('keys', m, beat * 0.4, K * 0.8, d);
+      if (n === 1) c.chord.forEach((m, i) => bandNote('keys', m, beat * 2.2, K, d + i * 0.012));
+      if (second && n === 11) c.chord.slice(1).forEach((m, i) => bandNote('keys', m + 12, beat * 0.5, K * 0.7, d + i * 0.01));
     }
-    // Horns, when it's really cooking: stabs on the off-beats of every other bar, answering in thirds.
-    if (s.groove >= PULSE.join.horns && bar % 2 === 0) {
+    // Horns, when it's really cooking: two stabs every fourth bar, in the gap after the snare.
+    if (s.groove >= PULSE.join.horns && bar % 4 === 0) {
       const H = PULSE.mix.horns * V;
-      const top = c.chord[3] ?? 67;
-      const hits: Record<number, number> = bar % 4 === 0 ? { 2: 0, 6: 0, 10: 2, 12: 0 } : { 4: 2, 7: 0, 10: -2 };
-      const up = hits[n];
-      if (up !== undefined) {
-        bandNote('horn', top + up + 12, beat * (n === 12 ? 0.8 : 0.28), H, d);
-        bandNote('horn', (c.chord[1] ?? 60) + up + 12, beat * (n === 12 ? 0.8 : 0.28), H * 0.8, d);
+      const top = (c.chord[3] ?? 67) + 12;
+      const third = (c.chord[1] ?? 60) + 12;
+      if (n === 6 || n === 13) {
+        bandNote('horn', top + (n === 13 ? 2 : 0), beat * (n === 13 ? 0.9 : 0.22), H, d);
+        bandNote('horn', third + (n === 13 ? 2 : 0), beat * (n === 13 ? 0.9 : 0.22), H * 0.8, d);
       }
     }
     // The organ, when you're on a run: it holds the chord under everything.
-    if (this.streak >= PULSE.join.organ && n === 0) for (const m of c.chord.slice(0, 3)) bandNote('organ', m + 12, beat * 3.6, PULSE.mix.organ * V, d);
-    // The vibes, when you're in the pocket: a little line over the top, different each bar.
+    if (this.streak >= PULSE.join.organ && n === 0) for (const m of c.chord.slice(0, 3)) bandNote('organ', m + 12, beat * 3.7, PULSE.mix.organ * V, d);
+    // The vibes, when you're in the pocket: three or four notes a bar, off the beat.
     if (this.streak >= PULSE.join.vibes) {
-      const line = [0, 2, 3, 2, 1, 3, 2, 0];
-      const at: Record<number, number> = { 2: 0, 6: 1, 8: 2, 11: 3, 14: 2 };
+      const line = [3, 2, 0, 2, 1, 3, 0, 1];
+      const at: Record<number, number> = second ? { 3: 0, 6: 1, 9: 2, 14: 3 } : { 2: 0, 7: 1, 11: 2 };
       const i = at[n];
-      if (i !== undefined) bandNote('vibes', (c.chord[(line[(bar + i) % line.length] ?? 0) % c.chord.length] ?? 65) + 24, beat * 0.5, PULSE.mix.vibes * V, d);
+      if (i !== undefined) bandNote('vibes', (c.chord[(line[(bar + i) % line.length] ?? 0) % c.chord.length] ?? 65) + 24, beat * 0.6, PULSE.mix.vibes * V, d);
     }
   }
 
