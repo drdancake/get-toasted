@@ -36,6 +36,29 @@ export const STATION = {
 
 export const FREEZER = {
   /**
+   * The toss (Dan's catapult idea, 2026-12-02, done with the hand instead of a machine): press a
+   * bin and you're grabbing a handful, one more every beat-and-a-half... let go when you've got the
+   * number. Drag before you let go and you're aiming: an arc shows where they'll land, and they go
+   * to the basket under it (or onto the floor). A quick tap is still one rav to the basket you're loading.
+   */
+  sling: true,
+  /** Seconds between ravs joining the handful while you hold, and the most a hand holds. */
+  gatherEvery: 0.242,
+  handMax: 12,
+  /** A drag shorter than this (px) isn't aiming: the handful goes to the basket you're loading. */
+  aimPx: 26,
+  /** A handful scatters more the bigger it is (this much more per rav)... */
+  handScatter: 0.16,
+  /** ...and each food flies its own way: how wide it scatters, and how hard it's thrown (1 is a regular rav). Gooeys are heavy and land in a clump; sticks tumble wide; a cutlet sails. */
+  flight: {
+    beef: { scatter: 1, power: 1 },
+    cheese: { scatter: 1.1, power: 1 },
+    buffalo: { scatter: 1.25, power: 1.03 },
+    gooey: { scatter: 0.7, power: 0.94 },
+    mozz: { scatter: 2.1, power: 1.06 },
+    parm: { scatter: 1.5, power: 0.97 },
+  } as Record<string, { scatter: number; power: number }>,
+  /**
    * The freezer game is the count (Dan, 2026-12-02): can you put exactly six in the basket. So the
    * ravs still launch and fly and rattle in, but they fly to the basket you're loading: you never
    * have to chase them. This much sideways scatter is left so they don't all land on one spot.

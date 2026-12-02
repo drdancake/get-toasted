@@ -1594,3 +1594,12 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .count-tag.over { color: #fff; background: #d7282f; border-color: #ff8a84; box-shadow: 0 0 22px #ff3b30, 0 5px 0 #2a1d12; }
 .count-tag.idle { border-color: #ffffff55; box-shadow: 0 5px 0 #2a1d12; font-size: 24px; }
 @keyframes count-tick { from { filter: brightness(1.8); } to { filter: none; } }
+
+/* ---- The toss: the handful's number rides above your finger, and an arc shows where it'll land ---- */
+.count-tag.hand { z-index: 12; border-color: #fff3e0; box-shadow: 0 0 14px #fff3e0aa, 0 5px 0 #2a1d12; font-size: 40px; min-width: 64px; }
+.count-tag.hand.hit { border-color: #fff3a8; }
+.aim-dot { position: absolute; left: 0; top: 0; z-index: 9; width: 12px; height: 12px; border-radius: 50%; pointer-events: none; background: #fff3e0; box-shadow: 0 0 8px #fff, 0 2px 0 #2a1d12; opacity: 0.9; }
+.aim-dot[hidden] { display: none; }
+.aim-dot.on { background: #ffd23f; box-shadow: 0 0 10px #ffd23f, 0 2px 0 #2a1d12; }
+.aim-dot.end { width: 46px; height: 46px; background: none; border: 5px solid #fff3e0; box-shadow: 0 0 12px #fff; }
+.aim-dot.end.on { border-color: #ffd23f; box-shadow: 0 0 18px #ffd23f, inset 0 0 12px #ffd23f88; }

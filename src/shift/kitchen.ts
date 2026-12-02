@@ -1309,6 +1309,46 @@ export class Kitchen {
    * Take one rav out of a bag (respecting how fast you can grab), counted toward the current volley.
    * The view decides how it flies: the side view arcs it, the top-down view flings it at your face.
    */
+  /**
+   * A handful out of a bin, thrown: n ravs up and over to land at (tx, ty), or at the basket
+   * you're loading when there's no aim. They scatter more the more there are, and by what they are.
+   */
+  tossHandful(i: number, n: number, aim: { x: number; y: number } | null) {
+    const g = this.freezerGeo;
+    if (!g || this.leaving !== null || i >= this.levelDef.flavors) return 0;
+    const to = aim ?? (this.loading ? { x: this.loading.x, y: this.loading.y + BASKET.wall * 0.9 } : null);
+    let thrown = 0;
+    for (let j = 0; j < n; j++) {
+      this.bagReadyAt[i] = 0;
+      const r = this.takeFromBag(i);
+      if (!r) break;
+      const fl = FREEZER.flight[r.flavor] ?? { scatter: 1, power: 1 };
+      r.x = (g.bagX[i] ?? 0) + rand(-0.2, 0.2);
+      r.y = (g.bagYs?.[i] ?? g.bagY) + 0.8;
+      r.vy = Math.sqrt(2 * 22 * Math.max(1, (g.topY - g.bagY) * STAGE.hopTo)) * rand(0.95, 1.03) * fl.power;
+      r.vx = (0 - r.x) * FREEZER.hopToCenter;
+      if (to) {
+        const g22 = -WORLD.gravity;
+        const t = (r.vy + Math.sqrt(Math.max(0, r.vy * r.vy - 2 * g22 * (to.y - r.y)))) / g22;
+        const wide = FREEZER.aimScatter * fl.scatter * (1 + FREEZER.handScatter * (n - 1));
+        if (t > 0.2) r.vx = (to.x - r.x) / t + rand(-wide, wide);
+      }
+      r.va = rand(-8, 8);
+      r.vt = rand(-5, 5);
+      this.world.ravs.push(r);
+      this.events.push({ type: 'launch', x: r.x, y: r.y, flavor: r.flavor });
+      thrown++;
+    }
+    return thrown;
+  }
+
+  /** The number the next whole order of this flavor wants (what a handful should be). */
+  handTarget(i: number) {
+    const flavor = SHIFT_FLAVORS[i];
+    if (!flavor) return 0;
+    return this.countFor({ ravs: [], flavor } as unknown as Basket).need;
+  }
+
   takeFromBag(i: number) {
     const flavor = SHIFT_FLAVORS[i];
     if (!flavor || this.scene !== 'freezer' || this.phase !== 'playing') return null;
