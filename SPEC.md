@@ -214,6 +214,17 @@ Fryers in front (two Pitcos, four baskets; the Castle 350 is wings only, out of 
     - *Stars on the shift summary*: one for making Matt's number, two for 1.35 times it, three for 1.8 times (`SHIFT.stars`).
     - *The frame is a cabinet's marquee*: the top bar is dark with a neon-red take, a green target and an amber clock; the freezer bar is a dark button with neon-green lettering; the scene's corners fall away a little. The kitchen itself stays daylight.
     - *Not done in this pass:* online orders, a hero shot for the food, the attract reel and scoreboard polish, the title screen (still the cream card), tablet layout.
+  - *Dan's notes on the arcade pass (2026-12-02, nine of them), and what was done:*
+    - *The Sharpie is back* (`EXPO.autoName` off). He missed it at once: a kid's job with a big LEGIBLE! on it is the joke, and it uses the touchscreen.
+    - *Sauce is asked for at the box.* The box says "needs marinara", so tapping the box starts the pour, with the ring over the box. The pan still works. The ring now has the cup in its middle, filling. He likes the ring and wants the pour itself visible and physical, staying on the main screen: still owed.
+    - *No making sauce ahead.* With a cup this quick there's nothing to prep; touching a pan with no box waiting says so.
+    - *Plating: the pile is back, and arranging is a sweep* (`autoArrange` off, `sweepSet` on). The ravs tumble in; drag a finger through the pile and each one it touches hops into its place in the house layout with a rising note. He's still not sure about this screen.
+    - *A box with one too many ravs sat on ARRANGE for good with no dots to dress by* (his beef-and-cheese note). Fixed.
+    - *Salt is exactly one shake*, however many are in the bowl. Needing more for a big batch read as the game not hearing you.
+    - *The salt bowl is deeper.* Sixteen ravs overflowed it; the real one holds about twenty-five.
+    - *The draining ring says DRAIN.*
+    - *A trash can.* It comes out at the right edge while the tongs are in your hand; drop a rav in it and it's gone (it costs what the rav costs). He had an orphaned cooked rav holding a basket hostage and nowhere to put it.
+    - *Open, to design with Dan: the freezer.* "It's kind of cute but doesn't feel honed as a game... figure out what the skill we want to test is."
   - *Pass 2, the backlog's story (next).* Online orders: when it's slow Matt turns them on; ASAP ones go straight to the rail, scheduled ones wait to the side with a pickup time and are best fired to finish as the guest arrives. Needs from Dan: what an online ticket looks like and where a scheduled one physically waits. And everything you can use next glows.
   - *Pass 3, the microgames.* Sauce, naming, plating and garnish each become a few-second burst: a big word, one gesture, a snap. Proposed: the quick gesture gets the order out, the old careful version is what a perfect looks like. Dan to confirm.
   - *Pass 4, the cabinet frame.* Attract reel, the scoreboard, stars per shift, a rush at last call.

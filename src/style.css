@@ -1566,3 +1566,20 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 @keyframes insert-coin { from { box-shadow: 0 6px 0 #2a1d12, 0 0 0 0 #ff5a5200; } to { box-shadow: 0 6px 0 #2a1d12, 0 0 28px 8px #ff5a52aa; } }
 /* A box that's on the table with a name on it from the start doesn't need a "tap to name" call. */
 @media (prefers-reduced-motion: reduce) { .guide-arrow::before, .start-shift, .freezer-btn.glow, .order-up, .coin, .pop-word { animation-duration: 0.01s !important; } }
+
+/* ---- From Dan's notes, 2026-12-02 (second round) ---- */
+/* The trash can: it comes out while the tongs are in your hand. */
+.trash-can { position: fixed; right: 10px; top: 46%; z-index: 41; width: 62px; height: 74px; pointer-events: none; display: grid; place-items: end center; padding-bottom: 6px;
+  background: linear-gradient(90deg, #7d868b, #c9d0d4 35%, #9aa3a8 70%, #6d767b); border-radius: 6px 6px 12px 12px; border: 3px solid #2a1d12; box-shadow: 0 0 0 3px #ffd23f, 0 0 18px #ffd23f, 0 6px 0 #2a1d12;
+  animation: pour-in 0.16s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.trash-can i { position: absolute; left: -7px; right: -7px; top: -12px; height: 12px; background: #5d666b; border: 3px solid #2a1d12; border-radius: 6px; }
+.trash-can b { font-size: 11px; font-weight: 900; letter-spacing: 1px; color: #2a1d12; }
+/* The draining ring says so. */
+.drain-tag.ringed.dripping { font-size: 9px; }
+/* The cup inside the pour ring: you watch it fill. */
+.pour-ring u { position: absolute; left: 50%; top: 50%; width: 30px; height: 34px; margin: -22px 0 0 -15px; overflow: hidden; text-decoration: none;
+  clip-path: polygon(0 0, 100% 0, 84% 100%, 16% 100%); background: #ffffff2e; border-top: 2px solid #ffffffaa; }
+.pour-ring u s { position: absolute; left: 0; right: 0; bottom: 0; height: var(--lvl, 0%); background: var(--sauce); text-decoration: none; box-shadow: inset 0 3px 0 #ffffff55; }
+.pour-ring b { position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 11px; }
+.pour-ring.hit b, .pour-ring.ok b, .pour-ring.miss b { bottom: auto; top: 50%; margin-top: -9px; font-size: 15px; }
+.pour-ring.hit u, .pour-ring.ok u, .pour-ring.miss u { display: none; }

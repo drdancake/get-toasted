@@ -61,7 +61,7 @@ export class QuickPour {
     el.style.setProperty('--g1', `${(SAUCE.perfect[1] / max) * 360}deg`);
     el.style.left = `${Math.max(64, Math.min(window.innerWidth - 64, over.left + over.width / 2))}px`;
     el.style.top = `${over.top - 66}px`;
-    el.innerHTML = '<i></i><b>TAP!</b>';
+    el.innerHTML = '<i></i><u><s></s></u><b>TAP!</b>';
     this.parent.appendChild(el);
     this.el = el;
     haptic(8);
@@ -72,6 +72,7 @@ export class QuickPour {
     if (!el || this.done) return;
     this.p = Math.min(SAUCE.quickMax, this.p + (dt / SAUCE.quickSeconds) * SAUCE.quickMax);
     el.style.setProperty('--p', `${(this.p / SAUCE.quickMax) * 360}deg`);
+    el.style.setProperty('--lvl', `${Math.min(100, (this.p / SAUCE.quickMax) * 100)}%`);
     const inGold = this.p >= SAUCE.perfect[0] && this.p <= SAUCE.perfect[1];
     el.classList.toggle('gold', inGold);
     // It climbs by ear too.
