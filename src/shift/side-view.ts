@@ -263,16 +263,42 @@ export class SideView {
     const dx = s.x - s.x0;
     const dy = s.y - s.y0;
     const sx = Math.max(24, Math.min(W - 24, s.x0 - dx * FREEZER.slingGain));
+    // It goes to the nearest basket that can take them on that side: you choose a side, you don't thread a needle.
+    const k = this.k;
+    const canLoad = (sl: number) => k.hands.some((b) => b.home === sl) || (k.hung[sl]?.length ?? 0) > 0 || (!!k.hooked[sl] && (k.hooked[sl]?.ravs.every((r) => r.cooked <= FREEZER.topUpMax) ?? false));
     let slot: number | null = null;
     let sy = H * 0.44;
-    for (let v = 0.3; v <= 0.6 && slot === null; v += 0.02) {
-      const hit = this.slotAt?.(sx, H * v) ?? null;
-      if (hit !== null) {
-        slot = hit;
-        sy = H * (v + 0.05);
+    let best = Infinity;
+    let ax = sx;
+    for (let x = 16; x <= W - 16; x += 22) {
+      for (let v = 0.3; v <= 0.6; v += 0.05) {
+        const hit = this.slotAt?.(x, H * v) ?? null;
+        if (hit === null || !canLoad(hit)) continue;
+        if (Math.abs(x - sx) < best) {
+          best = Math.abs(x - sx);
+          slot = hit;
+          sy = H * (v + 0.05);
+          ax = x;
+        }
+        break;
       }
     }
+    if (slot !== null) return { sx: ax, sy, slot, armed: Math.hypot(dx, dy) > FREEZER.aimPx };
     return { sx, sy, slot, armed: Math.hypot(dx, dy) > FREEZER.aimPx };
+  }
+
+  /** How far you have to pull (px) for the count to become n. The same every time: that's what makes it learnable. */
+  private pullEdge(n: number) {
+    let d = FREEZER.pullStart;
+    for (let k2 = 2; k2 < n; k2++) d += Math.max(FREEZER.pullMin, FREEZER.pullFirst * FREEZER.pullDecay ** (k2 - 2));
+    return n <= 1 ? 0 : d;
+  }
+
+  /** The count a pull of this many px gives. */
+  private pullCount(dist: number) {
+    let n = 1;
+    while (n < FREEZER.handMax && dist >= this.pullEdge(n + 1)) n++;
+    return n;
   }
 
   /** The menu grew: lay the bins out again. */
@@ -463,7 +489,7 @@ export class SideView {
     this.coachEl.innerHTML = '<i></i><b></b><u>PRESS · PULL BACK FOR MORE · LET GO</u>';
     this.coachEl.hidden = true;
     this.slingFx = el('div', 'sling-fx', this.dom);
-    this.slingFx.innerHTML = '<div class="sling-tip"></div>';
+    this.slingFx.innerHTML = '<div class="sling-tip"></div><div class="pull-mark"></div><div class="pull-mark"></div><div class="pull-mark"></div>';
     this.slingFx.hidden = true;
     this.handTag = el('div', 'count-tag hand', this.dom);
     this.handTag.hidden = true;
@@ -1233,12 +1259,25 @@ export class SideView {
     if (hold && k.freezerGeo) {
       const want = k.handTarget(hold.bin);
       // How many is how far you've pulled: nothing counts up on its own, and the order's number is a wide notch.
-      let left = Math.hypot(hold.x - hold.x0, hold.y - hold.y0) - FREEZER.pullStart;
-      let n = 1;
-      while (left >= 0 && n < FREEZER.handMax) {
-        n++;
-        left -= Math.max(FREEZER.pullMin, FREEZER.pullFirst * FREEZER.pullDecay ** (n - 2)) * (n === want ? FREEZER.pullTargetWide : 1);
-      }
+      // The notches are always in the same place: count from the pull, with a little stickiness at each edge.
+      const dist = Math.hypot(hold.x - hold.x0, hold.y - hold.y0);
+      const up = this.pullCount(dist - FREEZER.pullSticky);
+      const down = this.pullCount(dist + FREEZER.pullSticky);
+      const n = up > hold.n ? up : down < hold.n ? down : hold.n;
+      // Markers along the pull for the usual amounts, so the distance for six (and ten) can be learned.
+      const ux = dist > 10 ? (hold.x - hold.x0) / dist : 0;
+      const uy = dist > 10 ? (hold.y - hold.y0) / dist : 1;
+      const marks = this.slingFx.querySelectorAll<HTMLElement>('.pull-mark');
+      FREEZER.pullMarks.forEach((m, i) => {
+        const el2 = marks[i];
+        if (!el2) return;
+        const at = (this.pullEdge(m) + this.pullEdge(m + 1)) / 2;
+        el2.textContent = String(m);
+        el2.style.left = `${hold.x0 + ux * at + uy * 34}px`;
+        el2.style.top = `${hold.y0 + uy * at - ux * 34}px`;
+        el2.classList.toggle('want', m === want);
+        el2.classList.toggle('on', m === n);
+      });
       if (n !== hold.n) {
         hold.n = n;
         this.bagSquash[hold.bin] = 1;

@@ -1689,3 +1689,11 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .guide-arrow.pass { position: absolute; }
 .guide-arrow.pass::after { content: attr(data-word); position: absolute; left: 0; top: -70px; transform: translateX(-50%); white-space: nowrap; padding: 3px 10px; border-radius: 999px; background: #ffd23f; color: #2a1d12;
   border: 2px solid #2a1d12; font-weight: 900; font-size: 12px; letter-spacing: 1px; }
+
+/* ---- The slingshot's ruler: where six is, where ten is. They never move. ---- */
+.pull-mark { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); min-width: 26px; padding: 1px 6px; border-radius: 999px; text-align: center; font-weight: 900; font-size: 13px;
+  color: #fff3e0; background: #1a110dcc; border: 2px solid #fff3e088; pointer-events: none; }
+.pull-mark.want { color: #2a1d12; background: #ffd23f; border-color: #2a1d12; box-shadow: 0 0 12px #ffd23f; }
+.pull-mark.on { transform: translate(-50%, -50%) scale(1.35); border-color: #fff; }
+/* Last call. */
+.level-banner.last { background: #d7282f; }
