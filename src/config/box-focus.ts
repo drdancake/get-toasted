@@ -4,7 +4,8 @@
 export const BOX_FOCUS = {
   /** The ravs land in the house layout by themselves: there's no arranging step (you can still drag one somewhere else). */
   // (Off again, Dan 2026-12-02: with nothing to do the screen felt like it was missing something. They tumble in as a pile; see sweepSet.)
-  autoArrange: false,
+  // (On again, 2026-12-02: Wella, new to the game, "got frustrated with the arrangement". Dragging six ravs one by one is a chore to anyone who hasn't done the job; they land in place, a few at a time, and you go straight to the pinch.)
+  autoArrange: true,
   /** Arranging is a sweep: drag your finger through the pile and each rav it touches hops into its place in the house layout. */
   // (Off, Dan 2026-12-02: "felt like my taps were disconnected from the ravs. Wasn't the right solution." Back to dragging each one out of the pile.)
   sweepSet: false,

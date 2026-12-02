@@ -191,6 +191,8 @@ export class SideView {
   private archUp = false;
   /** The ghost hand that shows the slingshot move, until you've thrown a handful yourself this run. */
   private coachEl!: HTMLElement;
+  /** At the bowl: the arrow over the shaker, then the bowl. */
+  private passArrow!: HTMLElement;
   private slingLearned = false;
   /** The shooter lane: which bin's ravs are in it and how many; and the plunger being pulled. */
   private lane = { bin: -1, n: 0 };
@@ -455,6 +457,8 @@ export class SideView {
     };
     this.plungerEl.addEventListener('pointerup', fire);
     this.plungerEl.addEventListener('pointercancel', fire);
+    this.passArrow = el('div', 'guide-arrow pass', this.dom);
+    this.passArrow.hidden = true;
     this.coachEl = el('div', 'sling-coach', this.dom);
     this.coachEl.innerHTML = '<i></i><b></b><u>PRESS · PULL BACK FOR MORE · LET GO</u>';
     this.coachEl.hidden = true;
@@ -930,7 +934,7 @@ export class SideView {
           break;
         case 'shaker':
           // Classic: a tap on the shaker is a shake. On the stage it stands over the bowl, so you have to actually shake it.
-          if (!g.moved && !k.stage) this.shake();
+          if (!g.moved) this.shake();
           k.shaker.held = false;
           if (k.passGeo) k.moveShaker(k.passGeo.shakerX, k.passGeo.shakerY);
           break;
@@ -1328,6 +1332,22 @@ export class SideView {
       }
       const sp = this.project(loading.x, loading.y + 2.6);
       this.countTag.style.transform = `translate(-50%, -50%) translate(${sp.x}px, ${sp.y}px)`;
+    }
+    // At the bowl: salt it (the arrow's on the shaker), then toss it (the arrow's on the bowl).
+    let passAt: { x: number; y: number; word: string } | null = null;
+    if (k.scene === 'pass' && k.phase === 'playing' && k.bowl.ravs.length && !k.hands.some((b) => b.ravs.length) && !k.bowlReady() && !document.body.classList.contains('box-focusing')) {
+      if (!k.bowl.ravs.some((r) => r.salted) && k.saltCount < 1) {
+        const sp = this.project(k.shaker.x, k.shaker.y + 1.5);
+        passAt = { x: sp.x, y: sp.y, word: 'TAP: SALT' };
+      } else {
+        const sp = this.project(k.bowl.x, k.bowl.top + 1.0);
+        passAt = { x: sp.x, y: sp.y, word: 'SHAKE THE BOWL' };
+      }
+    }
+    if (this.passArrow.hidden === !!passAt) this.passArrow.hidden = !passAt;
+    if (passAt) {
+      this.passArrow.style.transform = `translate(${passAt.x}px, ${passAt.y}px)`;
+      if (this.passArrow.dataset.word !== passAt.word) this.passArrow.dataset.word = passAt.word;
     }
     // The NEED bar: flavor chips counting down as you catch.
     this.needBar.hidden = k.scene !== 'freezer';

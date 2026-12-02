@@ -183,6 +183,16 @@ function popWord(text: string, kind: 'gold' | 'plain' | 'green', x: number, y: n
   ui.appendChild(pop);
   window.setTimeout(() => ui.contains(pop) && ui.removeChild(pop), 900);
 }
+/** A red cross where a rav was lost, and how many. */
+function lostMark(x: number, y: number, count: number) {
+  const m = document.createElement('div');
+  m.className = 'lost-mark';
+  m.textContent = count > 1 ? `✕ ${count} LOST` : '✕ LOST ONE';
+  m.style.left = `${x}px`;
+  m.style.top = `${y}px`;
+  ui.appendChild(m);
+  window.setTimeout(() => ui.contains(m) && ui.removeChild(m), 2600);
+}
 /** An order's out: the word slams in, and the money flies up to the till. */
 function orderUp(pts: number, perfect: boolean) {
   const fromEl = document.querySelector('.expo-ui.bench .xbox') ?? document.querySelector('.expo-ui.bench');
@@ -544,6 +554,11 @@ function frame(t: number) {
   hud.groove(grooving || k.phase === 'paused' ? groove.level : 0, groove.silent);
   for (const ev of k.events) {
     if (ev.type === 'served' && !demo.on && ev.pts > 0) orderUp(ev.pts, ev.quality === 'perfect');
+    // A rav that's lost is marked where it was lost (Wella: one "just went missing and it was unclear where").
+    if (ev.type === 'waste' && !demo.on && ev.x !== undefined && ev.y !== undefined) {
+      const sp = side.project(ev.x, ev.y);
+      lostMark(Math.max(40, Math.min(window.innerWidth - 40, sp.x)), Math.max(90, Math.min(window.innerHeight - 90, sp.y)), ev.count);
+    }
     // The close-up views get built under the count-in, not the first time they're opened.
     if (ev.type === 'shiftStart' && !warmed) {
       warmed = true;
