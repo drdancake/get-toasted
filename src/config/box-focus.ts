@@ -2,6 +2,10 @@
 // set them in the layout, dress them, and shut the lid. All the feel numbers live here.
 
 export const BOX_FOCUS = {
+  /** The ravs land in the house layout by themselves: there's no arranging step (you can still drag one somewhere else). */
+  autoArrange: true,
+  /** A filled box doesn't pull you into the close-up: you're back at the fryers, and you tap the box when you're ready to dress it. */
+  autoOpen: false,
   /** Box floor size (world units) by box size; a rav is about 0.44 across, a gooey 0.7. */
   size: { S: [1.6, 1.1], M: [2.1, 2.0], L: [2.7, 2.7] } as Record<string, [number, number]>,
   wall: 0.42,

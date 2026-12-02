@@ -1467,3 +1467,11 @@ body.saucing .cook-ring, body.box-focusing .cook-ring { display: none; }
 .screen .title { text-shadow: 0 0 18px #ff5a5288, 0 0 44px #d7282f55; }
 .freezer-btn span { text-shadow: 0 0 10px #3ddc8499; }
 @media (prefers-reduced-motion: reduce) { .timer-bank::before, .cook-ring.golden, .cook-ring.late { animation: none !important; } }
+
+/* Draining speaks the fryer's language: a blue ring fills while it drips, then gold with where it goes next. */
+.drain-tag.ringed { width: 46px; height: 46px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 900; letter-spacing: 0.5px; --c: #4fc3ff;
+  background: radial-gradient(circle, #2a1d12 0 15px, transparent 16px), conic-gradient(var(--c) calc(var(--p, 0) * 360deg), #15181acc 0); color: var(--c);
+  box-shadow: 0 0 10px 1px var(--c); border: 0; }
+.drain-tag.ringed.ready { --c: #ffd23f; text-shadow: 0 0 6px var(--c); animation: ring-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) infinite alternate; }
+/* A full box on the table calls for you, the same gold. */
+.xbox-status.go { background: #2a1d12; color: #ffd23f; font-weight: 900; letter-spacing: 1px; box-shadow: 0 0 10px #ffd23f; animation: ring-pop 0.5s ease-in-out infinite alternate; }

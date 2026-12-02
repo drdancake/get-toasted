@@ -629,8 +629,13 @@ export class StageView {
       const drained = k.drainedFor(b) >= STATION.drainSeconds;
       const f = b.flavor;
       const name = f === 'mixed' ? 'MIXED' : f ? FLAVORS[f].short : '';
-      tag.textContent = !cooked ? `${b.ravs.length} ${name} · tap to drop` : drained ? (f === 'gooey' ? 'drained ✓ · straight to its box' : 'drained ✓ · to the bowl') : 'draining…';
-      tag.className = `drain-tag ${!cooked ? 'raw' : drained ? 'ready' : ''}`;
+      // (Same language as the fryer: a ring that fills while it drips, then gold with where it goes.)
+      const frac = Math.min(1, k.drainedFor(b) / STATION.drainSeconds);
+      const text = !cooked ? `${b.ravs.length} ${name} · tap to drop` : drained ? (f === 'gooey' ? 'BOX' : 'SALT') : '';
+      if (tag.textContent !== text) tag.textContent = text;
+      const cls = `drain-tag ${!cooked ? 'raw' : drained ? 'ready ringed' : 'ringed dripping'}`;
+      if (tag.className !== cls) tag.className = cls;
+      tag.style.setProperty('--p', frac.toFixed(3));
       const p = this.hangPos(slot, k.hung[slot]?.length ?? 0);
       this.place(tag, p.x, p.y + BASKET.wall + 0.3);
     });

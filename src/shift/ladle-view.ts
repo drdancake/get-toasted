@@ -956,6 +956,26 @@ export class LadleView {
 
   // ---------- Frame ----------
 
+  /**
+   * Build the tables and their shaders ahead of time (at the start of a shift, under the count-in),
+   * so the first time a sauce table's opened it doesn't hitch.
+   */
+  prewarm(r: THREE.WebGLRenderer) {
+    if (!this.built) this.build();
+    // (Everything, including whichever table isn't showing.)
+    const hidden: THREE.Object3D[] = [];
+    this.scene.traverse((o) => {
+      if (!o.visible) {
+        hidden.push(o);
+        o.visible = true;
+      }
+    });
+    const done = () => hidden.forEach((o) => (o.visible = false));
+    const p = r.compileAsync?.(this.scene, this.cam);
+    if (p) void p.then(done, done);
+    else done();
+  }
+
   /** One frame of this view (the main loop calls it): move things, then pose the scene. */
   tick(dt: number) {
     if (!this.open) return;
