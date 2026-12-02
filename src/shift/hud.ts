@@ -744,7 +744,8 @@ export class ShiftHud {
       this.lastCallFor = k.shift;
       document.querySelector('.level-banner')?.remove();
       const banner = el('div', 'level-banner last', this.screen.parentElement ?? document.body);
-      banner.innerHTML = '<i>LAST CALL</i><b>NO NEW ORDERS · CLEAR THE RAIL</b>';
+      // (Just the two words: Dan, 2026-12-02, "less text is better especially mid shift".)
+      banner.innerHTML = '<b>LAST CALL</b>';
       window.setTimeout(() => banner.remove(), 3200);
       sfx.golden();
       haptic(30);

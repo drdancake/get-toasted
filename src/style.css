@@ -1697,3 +1697,9 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .pull-mark.on { transform: translate(-50%, -50%) scale(1.35); border-color: #fff; }
 /* Last call. */
 .level-banner.last { background: #d7282f; }
+
+/* ---- 2026-12-02, sixth round ---- */
+/* (A hidden drain ring stays hidden: the ring's own display rule was beating [hidden], so a SALT ring hung in the air at the bowl.) */
+.drain-tag.ringed[hidden] { display: none; }
+/* The bowl's arrow label sits beside the arrow, not centred on it: the bowl is at the left edge and the words were cut off. */
+.guide-arrow.pass::after { left: 16px; top: -58px; transform: none; }

@@ -61,6 +61,15 @@ export const FREEZER = {
    */
   slingGain: 2.4,
   /**
+   * Aim is the direction you pull, mirrored: straight back is straight up the middle, and pulling off to one
+   * side swings the shot across to the other, up to this many px. It moves smoothly (Dan, 2026-12-02: "I preferred
+   * the catapult when the aiming was more granular/smooth instead of quantized"), and how far you pull doesn't
+   * change it, so a long pull for ten aims the same as a short one for two. A basket within `slingMagnet` px of
+   * where it's pointing catches it.
+   */
+  slingReach: 250,
+  slingMagnet: 30,
+  /**
    * How many you grab is how far you pull, not how long you hold (Dan, 2026-12-02: aiming it AND timing
    * it was "very stressful... adjust the amount by modulating how far back you pull, rather than the
    * timing"). The first rav is yours at the press; past `pullStart` px each `pullPerRav` px adds one,
@@ -356,6 +365,13 @@ export const EXPO = {
  * then into the boxes one at a time (or dump the bowl and arrange). Gooey skips the salt: tongs.
  */
 export const PLATE = {
+  /**
+   * Out of the bowl by the handful, with the slingshot's own count (Dan, 2026-12-02: "a different but similar
+   * implementation of the numbering tool used when launching the catapult"): once the bowl's salted and tossed,
+   * press it and pull back; the same distances give the same numbers, the box opposite the pull lights up, and
+   * letting go sends that many across.
+   */
+  scoop: true,
   /** Basket tilt (0..1) where ravs start pouring out of the near corner. */
   pourStart: 0.68,
   /** Ravs per second pouring at full tilt. */
