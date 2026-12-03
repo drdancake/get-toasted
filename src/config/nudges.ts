@@ -10,6 +10,13 @@ export const NUDGE = {
   /** Seconds stalled on a step before the first nudge, and between nudges after that. */
   after: 6,
   every: 8,
+  /**
+   * A nudge teaches; it doesn't nag (Dan, 2026-12-03: "I don't know that the prompting/pushing to the next step always helps,
+   * sometimes it's stressful in a not fun way"). Each step is nudged at most this many times a shift, except the ones that
+   * cost food if you miss them.
+   */
+  times: 1,
+  urgent: ['pull'] as readonly string[],
 };
 
 export type NudgeKey = 'pull' | 'toBowl' | 'plate' | 'drop' | 'freezer' | 'box' | 'pour' | 'salt' | 'toss' | 'intoBox' | 'cook';

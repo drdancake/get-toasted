@@ -542,10 +542,10 @@ export class SideView {
     });
     // Two ways to try it: the chip flips between them.
     this.grabChip = el('button', 'grab-chip', this.dom);
-    const chipText = () => (this.grabChip.textContent = this.grab.mode === 'swipe' ? 'TRYING: SWIPE · tap for SQUEEZE' : 'TRYING: SQUEEZE · tap for SWIPE');
+    const chipText = () => (this.grabChip.textContent = this.grab.mode === 'catch' ? 'TRYING: CATCH · tap for SWIPE' : 'TRYING: SWIPE · tap for CATCH');
     chipText();
     this.grabChip.addEventListener('click', () => {
-      this.grab.setMode(this.grab.mode === 'swipe' ? 'squeeze' : 'swipe');
+      this.grab.setMode(this.grab.mode === 'catch' ? 'swipe' : 'catch');
       chipText();
     });
     this.grabChip.hidden = true;
@@ -1468,7 +1468,7 @@ export class SideView {
     if (this.coachEl.hidden === teach) this.coachEl.hidden = !teach;
     if (FREEZER.grab) {
       const u = this.coachEl.querySelector('u');
-      const words = this.grab.mode === 'swipe' ? 'TAP THE BIN · THEN SWIPE THROUGH THEM' : 'PRESS AND HOLD · LET GO ON THE NUMBER';
+      const words = this.grab.mode === 'catch' ? 'TAP THE BIN · CATCH THEM IN THE BASKET' : this.grab.mode === 'swipe' ? 'TAP THE BIN · THEN SWIPE THROUGH THEM' : 'PRESS AND HOLD · LET GO ON THE NUMBER';
       if (u && u.textContent !== words) u.textContent = words;
     }
     if (teach && k.freezerGeo) {

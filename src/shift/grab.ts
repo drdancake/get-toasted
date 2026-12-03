@@ -20,7 +20,7 @@ import type { Kitchen } from './kitchen';
  *
  * Either way there's no aiming: they go to the basket you're loading.
  */
-export type GrabMode = 'swipe' | 'squeeze';
+export type GrabMode = 'catch' | 'swipe' | 'squeeze';
 
 interface Hero {
   mesh: THREE.Mesh;
@@ -72,18 +72,18 @@ export class GrabGame {
   constructor(private host: GrabHost) {
     let saved: string | null = null;
     try {
-      saved = localStorage.getItem('gt-grab');
+      saved = localStorage.getItem('gt-grab2');
     } catch {
       /* private window */
     }
-    this.mode = saved === 'squeeze' || saved === 'swipe' ? saved : (FREEZER.grab as GrabMode);
+    this.mode = saved === 'squeeze' || saved === 'swipe' || saved === 'catch' ? saved : (FREEZER.grab as GrabMode);
   }
 
   setMode(m: GrabMode) {
     this.mode = m;
     this.clear();
     try {
-      localStorage.setItem('gt-grab', m);
+      localStorage.setItem('gt-grab2', m);
     } catch {
       /* private window */
     }
@@ -161,27 +161,32 @@ export class GrabGame {
       haptic(5);
       return;
     }
-    if (this.live) return this.strokeStart(e);
+    const catching = this.mode === 'catch';
+    // (catch) One tub at a time is in the air from each bin; another bin's can go up alongside.
+    if (catching && this.heroes.some((h) => h.bin === bin && h.state === 'air')) return;
+    if (!catching && this.live) return this.strokeStart(e);
     // The pop: one grip's worth comes up out of the cold, fans out, and hangs.
     const n = this.want(bin) || FREEZER.gripSpare;
     const g = k.freezerGeo;
     if (!g) return;
     const by = (g.bagYs?.[bin] ?? g.bagY) + 0.7;
-    const apex = this.host.worldAt(0.5, FREEZER.popApex).y;
+    const apex = this.host.worldAt(0.5, catching ? FREEZER.catchApex : FREEZER.popApex).y;
     const rise = Math.max(1, apex - by);
     const up = FREEZER.popRise;
     this.g = (2 * rise) / (up * up);
-    const left = this.host.worldAt(0.5 - FREEZER.popSpread / 2, 0.5).x;
-    const right = this.host.worldAt(0.5 + FREEZER.popSpread / 2, 0.5).x;
+    const spread = catching ? FREEZER.catchSpread : FREEZER.popSpread;
+    const left = this.host.worldAt(0.5 - spread / 2, 0.5).x;
+    const right = this.host.worldAt(0.5 + spread / 2, 0.5).x;
     for (let j = 0; j < n; j++) {
       const h = this.spawn(bin);
       const f = n === 1 ? 0.5 : j / (n - 1);
       // (An arc of them, a little ragged, so one curved stroke can take the lot.)
-      const tx = left + (right - left) * f + (Math.random() - 0.5) * 0.25;
-      const lift = 1 - 0.16 * Math.abs(f - 0.5) * 2 + (Math.random() - 0.5) * 0.08;
+      // (catch: the same rain every time, left to right, so the sweep can be learned.)
+      const tx = left + (right - left) * f + (catching ? 0 : (Math.random() - 0.5) * 0.25);
+      const lift = catching ? 1 : 1 - 0.16 * Math.abs(f - 0.5) * 2 + (Math.random() - 0.5) * 0.08;
       h.vy = this.g * up * Math.sqrt(lift);
       h.tx = tx;
-      h.delay = j * 0.035;
+      h.delay = j * (catching ? FREEZER.catchStagger : 0.035);
     }
     this.volley = { n, caught: 0, strokes: 0 };
     this.host.squash(bin);
@@ -312,13 +317,35 @@ export class GrabGame {
       h.mesh.rotation.x += h.spin.x * dt;
       h.mesh.rotation.y += h.spin.y * dt;
       h.mesh.rotation.z += h.spin.z * dt;
-      let scale = FREEZER.heroScale;
+      let scale = this.mode === 'catch' ? FREEZER.catchScale : FREEZER.heroScale;
       if (h.state === 'air') {
         // (Up fast, down slow: they hang where you can get at them.)
-        h.vy -= this.g * (h.vy > 0 ? 1 : FREEZER.popFloat) * dt;
+        const catching = this.mode === 'catch';
+        h.vy -= this.g * (h.vy > 0 ? 1 : catching ? FREEZER.catchFall : FREEZER.popFloat) * dt;
         h.x += (h.tx - h.x) * (1 - Math.exp(-4.5 * dt));
         h.y += h.vy * dt;
         const floor = (g?.bagYs?.[h.bin] ?? g?.bagY ?? 0) + 0.5;
+        // (catch) Coming down into a basket's mouth: it's caught, and that's the basket being loaded.
+        if (catching && h.vy < 0) {
+          const b = k.hands.find((c) => Math.abs(h.x - c.x) < c.w / 2 + FREEZER.catchGrace && h.y < c.top + 0.45 && h.y > c.y);
+          if (b) {
+            k.activeHand = b;
+            h.state = 'gone';
+            // (Handed to the kitchen just above the rim, inside the walls: it drops the last little way in.)
+            k.tossHandful(h.bin, 1, null, { x: Math.max(b.x - b.w * 0.3, Math.min(b.x + b.w * 0.3, h.x)), y: b.top + 0.7 }, true);
+            this.volley.caught++;
+            sfx.catch(this.volley.caught);
+            haptic(6);
+            this.host.puff(h.x, h.y, 4);
+            if (this.volley.caught >= this.volley.n && this.volley.n > 1) {
+              const sp = this.host.project(b.x, b.top + 1.2);
+              this.host.word(`ALL ${this.volley.n}!`, sp.x, sp.y, true);
+              sfx.perfect();
+              haptic(18);
+            }
+            continue;
+          }
+        }
         if (h.vy < 0 && h.y < floor) {
           // Missed: back in the bin it goes.
           h.state = 'gone';

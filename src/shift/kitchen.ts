@@ -1350,7 +1350,7 @@ export class Kitchen {
    * A handful out of a bin, thrown: n ravs up and over to land at (tx, ty), or at the basket
    * you're loading when there's no aim. They scatter more the more there are, and by what they are.
    */
-  tossHandful(i: number, n: number, aim: { x: number; y: number } | null, from?: { x: number; y: number }) {
+  tossHandful(i: number, n: number, aim: { x: number; y: number } | null, from?: { x: number; y: number }, soft = false) {
     const g = this.freezerGeo;
     if (!g || this.leaving !== null || i >= this.levelDef.flavors) return 0;
     const to = aim ?? (this.loading ? { x: this.loading.x, y: this.loading.y + BASKET.wall * 0.9 } : null);
@@ -1370,6 +1370,12 @@ export class Kitchen {
         const t = (r.vy + Math.sqrt(Math.max(0, r.vy * r.vy - 2 * g22 * (to.y - r.y)))) / g22;
         const wide = FREEZER.aimScatter * fl.scatter * (1 + FREEZER.handScatter * (n - 1));
         if (t > 0.2) r.vx = (to.x - r.x) / t + rand(-wide, wide);
+      }
+      // (Caught by hand, already over the basket: it just drops in.)
+      if (soft && from) {
+        r.x = from.x;
+        r.vx = 0;
+        r.vy = -3;
       }
       r.va = rand(-8, 8);
       r.vt = rand(-5, 5);
@@ -2935,7 +2941,8 @@ export class Kitchen {
     // 6. Things are frying or draining: use the time.
     const busy = this.slots.some((s) => s.length) || this.hooked.some((b) => b?.ravs.length);
     if (busy) {
-      if (this.unboxedItems().length && this.board.length < EXPO.boardMax) return { text: 'Cooking. Set out their boxes: tap a box stack', target: 'expo', key: 'box' };
+      // (Only for an order whose food is already down: a box for a ticket you haven't started is somebody else's turn.)
+      if (this.unboxedItems().some((x) => (stages.get(x.item.id) ?? 0) >= 1) && this.board.length < EXPO.boardMax) return { text: 'Cooking. Set out their boxes: tap a box stack', target: 'expo', key: 'box' };
       return { text: 'Cooking. Pull each basket when its ring turns gold', target: null, key: 'cook' };
     }
     return { text: this.tickets.length ? 'Look at the tickets' : 'Waiting on tickets', target: null };

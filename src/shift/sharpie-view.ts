@@ -2,6 +2,7 @@ import { haptic, sfx } from '../ui/feel';
 import { type Hand, hand, handWidth, writeHand } from '../ui/hand';
 import { stamp } from '../ui/stamp';
 import { LID_INK } from './lid-ink';
+import { EXPO } from '../config/shift';
 import { type Box, boxSizeFor, type Kitchen, lidOrder, type Order, type OrderItem } from './kitchen';
 
 // The Sharpie: the box's lid comes up close, the guest's name is there faintly, and you trace it
@@ -161,7 +162,7 @@ export class SharpieView {
     this.inked = false;
     this.last = null;
     this.draw();
-    this.hint.textContent = 'TRACE THE NAME';
+    this.hint.textContent = EXPO.sharpie === 'swipe' ? 'ONE SWIPE ACROSS THE NAME' : 'TRACE THE NAME';
     this.hint.className = 'sharpie-hint pulse';
   }
 
@@ -170,6 +171,7 @@ export class SharpieView {
     const tw = handWidth(name, size);
     this.nameBox = { x: (this.w - tw) / 2, y, w: tw, h: size, size };
     this.guide = hand(name, this.nameBox.x, this.nameBox.y, size);
+    this.pen = { x: this.nameBox.x, on: false, dev: 0, len: 0 };
     // Masks at low resolution: the pen line itself, and where's close enough to it.
     const mw = MASK_W;
     const mh = Math.round((mw * this.h) / this.w);
@@ -328,6 +330,8 @@ export class SharpieView {
       /* synthetic */
     }
     this.last = this.pt(e);
+    // (swipe) The pen picks up where it left off: start at the left of the name, or where you stopped.
+    this.pen.on = this.pt(e).x <= this.pen.x + this.nameBox.size * 1.4;
     this.run = { minX: this.last.x, maxX: this.last.x, through: false };
     this.stroke(this.last, this.last);
     window.clearTimeout(this.timer);
@@ -353,6 +357,11 @@ export class SharpieView {
       // A line through the scrawl: cross it out and go again. Anything less is just more scribble.
       if (this.run.through && this.run.maxX - this.run.minX >= this.nameBox.w * TRACE.crossSpan) this.crossOut();
       else this.timer = window.setTimeout(() => this.giveUp(), TRACE.secondChance * 1000);
+      return;
+    }
+    if (EXPO.sharpie === 'swipe') {
+      // Across the whole name: that's it, signed. Short of it, the pen waits where you stopped.
+      if (this.inked && this.pen.x >= this.nameBox.x + this.nameBox.w * 0.86) this.judge();
       return;
     }
     if (this.inked) this.timer = window.setTimeout(() => this.judge(), TRACE.settle * 1000);
@@ -390,8 +399,43 @@ export class SharpieView {
     this.close();
   }
 
+  /** (swipe) Where the pen has got to along the name, and how far off its middle the finger's ridden. */
+  private pen = { x: 0, on: false, dev: 0, len: 0 };
+
+  /** (swipe) The name writes itself under the finger as it crosses, riding up and down with it. */
+  private sign(a: { x: number; y: number }, b: { x: number; y: number }) {
+    const nb = this.nameBox;
+    const pen = this.pen;
+    if (!pen.on || b.x <= pen.x) return;
+    const to = Math.min(nb.x + nb.w + 2, b.x);
+    const mid = nb.y - nb.h * 0.5;
+    const off = b.y - mid;
+    const x = this.ink.getContext('2d');
+    if (x && to > pen.x) {
+      x.save();
+      x.beginPath();
+      x.rect(pen.x - 1, 0, to - pen.x + 1, this.h);
+      x.clip();
+      x.translate(0, Math.max(-nb.h * 0.6, Math.min(nb.h * 0.6, off * 0.55)));
+      x.strokeStyle = '#121214';
+      x.lineWidth = nb.size * TRACE.brush * 1.25;
+      x.lineCap = 'round';
+      x.lineJoin = 'round';
+      if (this.guide) x.stroke(this.guide.path);
+      x.restore();
+      pen.dev += (Math.abs(off) / nb.h) * (to - pen.x);
+      pen.len += to - pen.x;
+      pen.x = to;
+    }
+    void a;
+    this.inked = true;
+    if (Math.random() < 0.3) sfx.rim();
+    this.draw();
+  }
+
   /** A bit of Sharpie: black on the lid, and a fatter copy on the coverage layer. */
   private stroke(a: { x: number; y: number }, b: { x: number; y: number }) {
+    if (EXPO.sharpie === 'swipe' && this.mode === 'write') return this.sign(a, b);
     const size = this.nameBox.size;
     for (const [c, wdt] of [
       [this.ink, size * TRACE.brush],
@@ -455,7 +499,12 @@ export class SharpieView {
     const box = this.box;
     const t = this.target;
     if (!box || !t || !this.open) return;
-    const { coverage, stray } = this.score();
+    let { coverage, stray } = this.score();
+    if (EXPO.sharpie === 'swipe') {
+      // How steady the one stroke was.
+      const dev = this.pen.len ? this.pen.dev / this.pen.len : 9;
+      [coverage, stray] = dev <= EXPO.signClean ? [1, 0] : dev <= EXPO.signOk ? [TRACE.readable, TRACE.readableStray] : [0, 1];
+    }
     this.keepInk(box, t.item);
     const name = (t.order.name ?? 'GUEST').toUpperCase();
     box.crossedOut = this.crossed;
