@@ -263,7 +263,7 @@ expo.centerOf = (from) => {
 
 // Keeping you trucking: stall on whatever's next and the word comes back with its hand, and Matt
 // has a comment.
-const nudging = { key: '', since: 0, last: '' };
+const nudging = { key: '', since: 0, last: '', said: new Map<string, number>(), clock: 0 };
 function nudge(now: number) {
   const busy = k.phase !== 'playing' || document.body.classList.contains('box-focusing') || ladle.isOpen() || k.scene === 'freezer';
   let step: NudgeKey | null = null;
@@ -294,7 +294,11 @@ function nudge(now: number) {
     nudging.since = k.time + NUDGE.after;
     return;
   }
+  if (k.time < nudging.clock) nudging.said.clear();
+  nudging.clock = k.time;
   if (!step || k.time < nudging.since) return;
+  if (!NUDGE.urgent.includes(step) && (nudging.said.get(step) ?? 0) >= NUDGE.times) return;
+  nudging.said.set(step, (nudging.said.get(step) ?? 0) + 1);
   // (Being caught up is said once per lull, not nagged.)
   nudging.since = step === 'cook' ? Infinity : k.time + NUDGE.every;
   const n = NUDGES[step];

@@ -68,7 +68,7 @@ export const FREEZER = {
   /** Drop the basket you loaded into the oil and the freezer shuts behind you. */
   autoShut: true,
   /** Show the SWIPE / SQUEEZE chip in the freezer. Off: swipe won the playtest. */
-  grabChoice: false,
+  grabChoice: true,
   flick: true,
   /**
    * The grab (2026-12-02; see `src/shift/grab.ts`). Dan disliked the flick on sight ("nothing about it is intuitive") and
@@ -78,7 +78,17 @@ export const FREEZER = {
    * big and hang, swipe through them to grab) and 'squeeze' (press and hold a bin, they gather above your finger, let go
    * on the number). '' turns it off and the flick (or the slingshot) is back.
    */
-  grab: 'swipe' as 'swipe' | 'squeeze' | '',
+// ('catch', Dan 2026-12-03: "I don't get the launching and swiping thing. It made more sense to me before, when you tapped
+  // on the tub and tried to catch it with the basket." So: tap the tub, the grip comes up big and rains back down left to
+  // right, one after another, and you slide the basket under them. Missed ones fall back in the tub.)
+  grab: 'catch' as 'catch' | 'swipe' | 'squeeze' | '',
+  /** (catch) How wide they fan (fraction of the screen), seconds between one and the next, and how much of gravity they feel coming down. */
+  /** (catch) How high they go (fraction of the screen from the top: well above the baskets, so there's a fall to read), and how big they are on the way. */
+  catchApex: 0.16,
+  catchScale: 0.9,
+  catchSpread: 0.44,
+  catchStagger: 0.2,
+  catchFall: 0.42,
   /** The most in one grip. */
   grip: 6,
   /** How many pop if nothing's wanted of that bin. */
@@ -425,6 +435,12 @@ export const EXPO = {
   /** A box comes off the stack already named for its order (no Sharpie step). The Sharpie is still there if you tap the lid. */
   // (Off again, Dan 2026-12-02: he missed the Sharpie at once. A kid's job with a big LEGIBLE! on it is the joke.)
   autoName: false,
+  /** The Sharpie: 'swipe' is one stroke across the lid and the name writes itself under the pen, as steady as your hand was; 'trace' is tracing every letter. */
+  // (Dan, 2026-12-03: "the labelling/sharpie game needs some adjustment. It is just too cumbersome for the overall feeling we're going for now that I'm jamming".)
+  sharpie: 'swipe' as 'swipe' | 'trace',
+  /** (swipe) How far off the middle of the name your finger can ride, on average, as a fraction of its height: clean, then legible. */
+  signClean: 0.4,
+  signOk: 0.9,
   /** Open boxes the cutting board holds. */
   boardMax: 3,
 };
