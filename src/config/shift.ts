@@ -68,7 +68,7 @@ export const FREEZER = {
   /** Drop the basket you loaded into the oil and the freezer shuts behind you. */
   autoShut: true,
   /** Show the SWIPE / SQUEEZE chip in the freezer. Off: swipe won the playtest. */
-  grabChoice: true,
+  grabChoice: false,
   flick: true,
   /**
    * The grab (2026-12-02; see `src/shift/grab.ts`). Dan disliked the flick on sight ("nothing about it is intuitive") and
@@ -89,6 +89,28 @@ export const FREEZER = {
   catchSpread: 0.44,
   catchStagger: 0.2,
   catchFall: 0.42,
+  /**
+   * (catch) One tap, one rav (Dan, 2026-12-06: "I really don't like the batch tossing of the ravs. Does not work,
+   * confusing, hard to implement and be accurate. Previous idea was better"). The first freezer game, back: tap the tub
+   * and one hops out; catch it in the basket. Tap as fast as you like: how many are in the air at once is yours to
+   * choose. Off, a tap throws the whole grip (the batch).
+   */
+  catchOne: true,
+  /** (one tap, one rav) How high one hops (fraction of the screen from the top), seconds going up, and how much of gravity it feels coming down. */
+  // (High and slow coming down, about a second and a half in the air: time for one finger to tap the tub and then get to the basket.)
+  oneApex: 0.14,
+  oneRise: 0.6,
+  oneFall: 0.35,
+  /**
+   * (one tap, one rav) Where each one comes down, across `catchSpread`, 0 (left) to 1 (right): the first, the second
+   * and so on of what the basket's collecting. The same every time, a step apart, so a basket sliding as you tap
+   * meets every one, and one that's missed comes back to the same place.
+   */
+  oneLanes: [0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25, 0],
+  /** (one tap, one rav) How wide the lanes run (fraction of the screen): a step between two is a little more than a basket catches standing still. */
+  oneSpread: 0.6,
+  /** (one tap, one rav) After the last one the order wants has gone up, taps on that tub do nothing for this long: a tap too many in a quick run isn't a seventh rav. */
+  oneRest: 0.9,
   /** The most in one grip. */
   grip: 6,
   /** How many pop if nothing's wanted of that bin. */
