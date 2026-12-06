@@ -1468,7 +1468,7 @@ export class SideView {
     if (this.coachEl.hidden === teach) this.coachEl.hidden = !teach;
     if (FREEZER.grab) {
       const u = this.coachEl.querySelector('u');
-      const words = this.grab.mode === 'catch' ? 'TAP THE BIN · CATCH THEM IN THE BASKET' : this.grab.mode === 'swipe' ? 'TAP THE BIN · THEN SWIPE THROUGH THEM' : 'PRESS AND HOLD · LET GO ON THE NUMBER';
+      const words = this.grab.mode === 'catch' ? (FREEZER.catchOne ? 'TAP THE TUB: ONE A TAP · CATCH IT IN THE BASKET' : 'TAP THE BIN · CATCH THEM IN THE BASKET') : this.grab.mode === 'swipe' ? 'TAP THE BIN · THEN SWIPE THROUGH THEM' : 'PRESS AND HOLD · LET GO ON THE NUMBER';
       if (u && u.textContent !== words) u.textContent = words;
     }
     if (teach && k.freezerGeo) {

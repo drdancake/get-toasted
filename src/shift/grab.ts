@@ -64,7 +64,9 @@ export class GrabGame {
   /** (swipe) The stroke in progress: where the finger was, and how many it's caught. */
   private stroke: { id: number; x: number; y: number; got: number } | null = null;
   /** (swipe) How many popped in the volley that's up, and how many of them have been caught: all in one stroke is clean. */
-  private volley = { n: 0, caught: 0, strokes: 0 };
+  private volley = { n: 0, caught: 0, strokes: 0, missed: 0 };
+  /** (one tap, one rav) When each tub last sent up the last one wanted. */
+  private doneAt: number[] = [];
   /** (squeeze) The hold in progress. */
   hold: { id: number; bin: number; x: number; y: number; t: number; n: number } | null = null;
   private g = 1;
@@ -162,6 +164,7 @@ export class GrabGame {
       return;
     }
     const catching = this.mode === 'catch';
+    if (catching && FREEZER.catchOne) return this.pressOne(bin);
     // (catch) One tub at a time is in the air from each bin; another bin's can go up alongside.
     if (catching && this.heroes.some((h) => h.bin === bin && h.state === 'air')) return;
     if (!catching && this.live) return this.strokeStart(e);
@@ -188,11 +191,50 @@ export class GrabGame {
       h.tx = tx;
       h.delay = j * (catching ? FREEZER.catchStagger : 0.035);
     }
-    this.volley = { n, caught: 0, strokes: 0 };
+    this.volley = { n, caught: 0, strokes: 0, missed: 0 };
     this.host.squash(bin);
     this.host.puff(g.bagX[bin] ?? 0, by, 14);
     sfx.toss();
     haptic(8);
+  }
+
+  /** One tap, one rav: it hops out of the tub and comes down in its lane. */
+  private pressOne(bin: number) {
+    const k = this.host.k;
+    const g = k.freezerGeo;
+    const flavor = SHIFT_FLAVORS[bin];
+    if (!g || !flavor) return;
+    const up = this.heroes.filter((h) => h.bin === bin && h.state === 'air').length;
+    const landing = k.world.ravs.filter((r) => r.flavor === flavor && r.state === 'air').length;
+    const have = (k.loading?.ravs.filter((r) => r.flavor === flavor).length ?? 0) + landing + up;
+    const wanted = k.grabCount(flavor, landing + up, FREEZER.grip);
+    if (!wanted) {
+      // Everything the order wants is in the basket or on its way. A tap too many, straight after, is swallowed;
+      // a tap later on is a spare, on purpose.
+      if (up > 0 || k.time - (this.doneAt[bin] ?? -99) < FREEZER.oneRest) return;
+    } else if (wanted === 1) this.doneAt[bin] = k.time;
+    const by = (g.bagYs?.[bin] ?? g.bagY) + 0.7;
+    const apex = this.host.worldAt(0.5, FREEZER.oneApex).y;
+    const rise = Math.max(1, apex - by);
+    this.g = (2 * rise) / (FREEZER.oneRise * FREEZER.oneRise);
+    const lanes = FREEZER.oneLanes;
+    const f = lanes[have % lanes.length] ?? 0.5;
+    const left = this.host.worldAt(0.5 - FREEZER.oneSpread / 2, 0.5).x;
+    const right = this.host.worldAt(0.5 + FREEZER.oneSpread / 2, 0.5).x;
+    const h = this.spawn(bin);
+    h.vy = this.g * FREEZER.oneRise;
+    h.tx = left + (right - left) * f;
+    // (A run of taps with nothing dropped is one volley, for the word at the end.)
+    if (!this.live1(bin, h) && this.volley.caught + this.volley.missed >= this.volley.n) this.volley = { n: 0, caught: 0, strokes: 0, missed: 0 };
+    this.volley.n++;
+    this.host.squash(bin);
+    this.host.puff(g.bagX[bin] ?? 0, by, 5);
+    sfx.toss();
+    haptic(6);
+  }
+
+  private live1(bin: number, but: Hero) {
+    return this.heroes.some((h) => h !== but && h.bin === bin && h.state === 'air');
   }
 
   private ensureBasket() {
@@ -321,7 +363,7 @@ export class GrabGame {
       if (h.state === 'air') {
         // (Up fast, down slow: they hang where you can get at them.)
         const catching = this.mode === 'catch';
-        h.vy -= this.g * (h.vy > 0 ? 1 : catching ? FREEZER.catchFall : FREEZER.popFloat) * dt;
+        h.vy -= this.g * (h.vy > 0 ? 1 : catching ? (FREEZER.catchOne ? FREEZER.oneFall : FREEZER.catchFall) : FREEZER.popFloat) * dt;
         h.x += (h.tx - h.x) * (1 - Math.exp(-4.5 * dt));
         h.y += h.vy * dt;
         const floor = (g?.bagYs?.[h.bin] ?? g?.bagY ?? 0) + 0.5;
@@ -332,12 +374,19 @@ export class GrabGame {
             k.activeHand = b;
             h.state = 'gone';
             // (Handed to the kitchen just above the rim, inside the walls: it drops the last little way in.)
-            k.tossHandful(h.bin, 1, null, { x: Math.max(b.x - b.w * 0.3, Math.min(b.x + b.w * 0.3, h.x)), y: b.top + 0.7 }, true);
+            if (k.tossHandful(h.bin, 1, null, { x: Math.max(b.x - b.w * 0.3, Math.min(b.x + b.w * 0.3, h.x)), y: b.top + 0.3 }, true)) {
+              // (It keeps the basket's sideways speed, so a basket already sliding on to the next one doesn't leave it behind on the floor.)
+              const r = k.world.ravs[k.world.ravs.length - 1];
+              if (r) {
+                r.vx = b.vx;
+                r.vy = -7;
+              }
+            }
             this.volley.caught++;
             sfx.catch(this.volley.caught);
             haptic(6);
             this.host.puff(h.x, h.y, 4);
-            if (this.volley.caught >= this.volley.n && this.volley.n > 1) {
+            if (this.volley.caught >= this.volley.n && this.volley.n > 1 && !(FREEZER.catchOne && (this.volley.missed > 0 || this.want(h.bin) > 0))) {
               const sp = this.host.project(b.x, b.top + 1.2);
               this.host.word(`ALL ${this.volley.n}!`, sp.x, sp.y, true);
               sfx.perfect();
@@ -349,6 +398,7 @@ export class GrabGame {
         if (h.vy < 0 && h.y < floor) {
           // Missed: back in the bin it goes.
           h.state = 'gone';
+          this.volley.missed++;
           this.host.squash(h.bin);
         }
       } else if (h.state === 'grip' && hold) {
