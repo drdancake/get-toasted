@@ -96,11 +96,26 @@ export const FREEZER = {
    * choose. Off, a tap throws the whole grip (the batch).
    */
   catchOne: true,
-  /** (one tap, one rav) How high one hops (fraction of the screen from the top), seconds going up, and how much of gravity it feels coming down. */
-  // (High and slow coming down, about a second and a half in the air: time for one finger to tap the tub and then get to the basket.)
-  oneApex: 0.14,
-  oneRise: 0.6,
-  oneFall: 0.35,
+  /**
+   * (one tap, one rav) The hop. How high (fraction of the screen from the top), seconds from the tub to the top, and
+   * seconds from the top down to a basket's mouth. It flies one arc the whole way, sideways at an even speed, from
+   * the tub to its lane. The top is between the neon sign and the ticket rail, so the close-up is against the brick. (Dan, 2026-12-07 and 12-17: "they fly too fast for me to grab them with a basket"; it was
+   * 0.6 s up and about 0.65 s down to the basket. The first toss was about 1.1 s up and 0.9 s down; this is that, a little kinder.)
+   */
+  oneApex: 0.2,
+  oneRise: 1.0,
+  oneDrop: 1.2,
+  /**
+   * (one tap, one rav) It pops out at you (Dan: "on their rise they increase in size like a depth of field sort of
+   * effect... popping out at the player... we also get that close up shot of the product"). Its size leaving the tub,
+   * at the top of the hop, and arriving at the basket, times `catchScale`.
+   */
+  oneScaleStart: 0.55,
+  oneScalePeak: 2.1,
+  oneScaleEnd: 1,
+  /** (one tap, one rav) How much it turns to face you at the top (0 tumbles all the way, 1 is flat to the glass), and how far it leans back from flat (radians) so it still reads as a pillow. */
+  oneFaceOn: 0.85,
+  oneFaceTilt: -0.35,
   /**
    * (one tap, one rav) Where each one comes down, across `catchSpread`, 0 (left) to 1 (right): the first, the second
    * and so on of what the basket's collecting. The same every time, a step apart, so a basket sliding as you tap

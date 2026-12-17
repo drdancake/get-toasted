@@ -41,6 +41,8 @@ interface Hero {
   delay: number;
   /** (grip) Its place in the handful. */
   slot: number;
+  /** (one tap, one rav) Its own hop: where it left from, the top, the basket's mouth, gravity up and down, and its size there. */
+  hop?: { y0: number; apex: number; mouth: number; gu: number; gd: number; rx: number; ry: number; rz: number };
 }
 
 export interface GrabHost {
@@ -216,14 +218,20 @@ export class GrabGame {
     const by = (g.bagYs?.[bin] ?? g.bagY) + 0.7;
     const apex = this.host.worldAt(0.5, FREEZER.oneApex).y;
     const rise = Math.max(1, apex - by);
-    this.g = (2 * rise) / (FREEZER.oneRise * FREEZER.oneRise);
+    // (Where it's caught: the mouth of the basket.)
+    const mouth = Math.min(apex - 0.5, (k.loading ?? k.hands[0])?.top ?? by + rise * 0.5);
+    const gu = (2 * rise) / (FREEZER.oneRise * FREEZER.oneRise);
+    const gd = (2 * (apex - mouth)) / (FREEZER.oneDrop * FREEZER.oneDrop);
     const lanes = FREEZER.oneLanes;
     const f = lanes[have % lanes.length] ?? 0.5;
     const left = this.host.worldAt(0.5 - FREEZER.oneSpread / 2, 0.5).x;
     const right = this.host.worldAt(0.5 + FREEZER.oneSpread / 2, 0.5).x;
     const h = this.spawn(bin);
-    h.vy = this.g * FREEZER.oneRise;
+    h.vy = gu * FREEZER.oneRise;
     h.tx = left + (right - left) * f;
+    // One arc: sideways at an even speed, so it's over its lane when it gets to the basket's mouth.
+    h.vx = (h.tx - h.x) / (FREEZER.oneRise + FREEZER.oneDrop);
+    h.hop = { y0: h.y, apex, mouth, gu, gd, rx: h.mesh.rotation.x, ry: h.mesh.rotation.y, rz: h.mesh.rotation.z };
     // (A run of taps with nothing dropped is one volley, for the word at the end.)
     if (!this.live1(bin, h) && this.volley.caught + this.volley.missed >= this.volley.n) this.volley = { n: 0, caught: 0, strokes: 0, missed: 0 };
     this.volley.n++;
@@ -363,9 +371,35 @@ export class GrabGame {
       if (h.state === 'air') {
         // (Up fast, down slow: they hang where you can get at them.)
         const catching = this.mode === 'catch';
-        h.vy -= this.g * (h.vy > 0 ? 1 : catching ? (FREEZER.catchOne ? FREEZER.oneFall : FREEZER.catchFall) : FREEZER.popFloat) * dt;
-        h.x += (h.tx - h.x) * (1 - Math.exp(-4.5 * dt));
-        h.y += h.vy * dt;
+        const hop = h.hop;
+        if (hop) {
+          // (one tap, one rav) Its own arc, and it comes at you on the way up and settles back to basket size on the way down.
+          h.vy -= (h.vy > 0 ? hop.gu : hop.gd) * dt;
+          h.x += h.vx * dt;
+          h.y += h.vy * dt;
+          const S = FREEZER;
+          if (h.vy > 0) {
+            const p = Math.max(0, Math.min(1, (h.y - hop.y0) / (hop.apex - hop.y0)));
+            const e = 1 - (1 - p) * (1 - p);
+            scale *= S.oneScaleStart + (S.oneScalePeak - S.oneScaleStart) * e;
+          } else {
+            const q = Math.max(0, Math.min(1, (hop.apex - h.y) / (hop.apex - hop.mouth)));
+            scale *= S.oneScalePeak + (S.oneScaleEnd - S.oneScalePeak) * q * q * (3 - 2 * q);
+          }
+          // (Tumbling out of the tub and into the basket, but turned to face you at the top: that's the close-up.)
+          hop.rx += h.spin.x * dt;
+          hop.ry += h.spin.y * dt;
+          hop.rz += h.spin.z * dt * 0.4;
+          const near = Math.max(0, Math.min(1, (scale / FREEZER.catchScale - S.oneScaleStart) / (S.oneScalePeak - S.oneScaleStart)));
+          const w = near * near * (3 - 2 * near) * S.oneFaceOn;
+          // (Face-on is flat side to the glass, turned about its own middle: the spin that stays is around the axis that
+          // points at you, so it never goes edge-on at the top.)
+          h.mesh.rotation.set(hop.rx + (S.oneFaceTilt + Math.PI / 2 - hop.rx) * w, hop.rz, hop.ry * (1 - w));
+        } else {
+          h.vy -= this.g * (h.vy > 0 ? 1 : catching ? FREEZER.catchFall : FREEZER.popFloat) * dt;
+          h.x += (h.tx - h.x) * (1 - Math.exp(-4.5 * dt));
+          h.y += h.vy * dt;
+        }
         const floor = (g?.bagYs?.[h.bin] ?? g?.bagY ?? 0) + 0.5;
         // (catch) Coming down into a basket's mouth: it's caught, and that's the basket being loaded.
         if (catching && h.vy < 0) {
