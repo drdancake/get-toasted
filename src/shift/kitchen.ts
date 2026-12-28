@@ -2625,7 +2625,7 @@ export class Kitchen {
       this.world.step(dt);
       if (this.scene === 'freezer') this.freezerFeedback(this.world.events);
       for (const ev of this.world.events) {
-        if (ev.type === 'dead') this.wasteCents(RAV_PRICE[ev.flavor], 1, ev.x, ev.y);
+        if (ev.type === 'dead' && !(FREEZER.freeMiss && this.scene === 'freezer')) this.wasteCents(RAV_PRICE[ev.flavor], 1, ev.x, ev.y);
         this.events.push(ev);
       }
       this.world.events.length = 0;

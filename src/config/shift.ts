@@ -102,6 +102,8 @@ export const FREEZER = {
    * the tub to its lane. The top is between the neon sign and the ticket rail, so the close-up is against the brick. (Dan, 2026-12-07 and 12-17: "they fly too fast for me to grab them with a basket"; it was
    * 0.6 s up and about 0.65 s down to the basket. The first toss was about 1.1 s up and 0.9 s down; this is that, a little kinder.)
    */
+  /** A rav that misses the baskets and lands on the floor costs nothing (it already cost you the rav). */
+  freeMiss: true,
   oneApex: 0.2,
   oneRise: 1.0,
   oneDrop: 1.2,
@@ -111,7 +113,8 @@ export const FREEZER = {
    * at the top of the hop, and arriving at the basket, times `catchScale`.
    */
   oneScaleStart: 0.55,
-  oneScalePeak: 2.1,
+  // (Was 2.1. Dan: "they get way too big in this one.")
+  oneScalePeak: 1.2,
   oneScaleEnd: 1,
   /** (one tap, one rav) How much it turns to face you at the top (0 tumbles all the way, 1 is flat to the glass), and how far it leans back from flat (radians) so it still reads as a pillow. */
   oneFaceOn: 0.85,

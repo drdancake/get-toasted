@@ -171,8 +171,14 @@ export class ShiftHud {
         <button class="start-prep">PREP<small>no clock, practice</small></button>
       </div>
       <button class="start-rush">FULL KITCHEN · start at shift ${SHIFT.rushFrom}</button>
-      <div class="build">build ${buildId} · <a href="?v=toss1">first toss toy</a> · <a href="?v=tap">tap build</a></div>`;
+      <div class="build"><a class="to-rush" href="?">‹ the 90-second game</a> · build ${buildId} · <a href="?v=toss1">first toss toy</a> · <a href="?v=tap">tap build</a></div>`;
     for (const a of this.screen.querySelectorAll('a')) a.addEventListener('pointerdown', (e) => e.stopPropagation());
+    this.screen.querySelector('.to-rush')?.addEventListener('click', (e) => {
+      // (Came here from the Rush's title: the page is still its page.)
+      if (new URLSearchParams(location.search).has('v')) return;
+      e.preventDefault();
+      location.reload();
+    });
     this.coinPanel();
     this.attract();
     cabinet.onChange(() => {

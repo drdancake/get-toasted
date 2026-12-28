@@ -1,0 +1,80 @@
+/* The Rush. Sizes ride on --w: a hundredth of the play width, which stops growing on a wide screen. */
+.rush { position: absolute; inset: 0; --w: min(1vw, 0.6vh); font-family: var(--font); color: #fff; overflow: hidden; pointer-events: auto !important; touch-action: none; }
+.rush canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rush .ui { position: absolute; inset: 0; pointer-events: none; }
+.rush [hidden] { display: none !important; }
+.rush .top { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 0.7vh) calc(var(--w) * 3) 0.7vh; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(#1c1210 70%, #1c121000); font-weight: 900; }
+.rush .cash { font-size: calc(var(--w) * 8.6); color: #ffd84d; text-shadow: 0 0.4vh 0 #000; font-variant-numeric: tabular-nums; min-width: 38%; transform-origin: left center; }
+.rush .clock { font-size: calc(var(--w) * 8.6); font-variant-numeric: tabular-nums; text-shadow: 0 0.4vh 0 #000; }
+.rush .clock.last { color: #ff5a48; animation: rush-throb 0.5s infinite alternate; }
+.rush .mult { min-width: 38%; text-align: right; font-size: calc(var(--w) * 8.6); color: #7dffb0; text-shadow: 0 0.4vh 0 #000; transform-origin: right center; }
+.rush .mult small { font-size: 0.42em; opacity: 0.85; margin-right: 0.5em; letter-spacing: 1px; color: #fff; }
+.rush .bump { animation: rush-bump 0.24s ease-out; }
+@keyframes rush-bump { 0% { scale: 1; } 35% { scale: 1.28; } 100% { scale: 1; } }
+@keyframes rush-throb { to { scale: 1.16; } }
+
+.rush .sign { position: absolute; left: 0; right: 0; display: flex; justify-content: center; font-weight: 900; font-size: calc(var(--w) * 11.6); line-height: 1; transform: translateY(-50%) rotate(-2deg); letter-spacing: 0.02em; }
+.rush .sign i { font-style: normal; color: #3a120e; -webkit-text-stroke: 0.05em #7a3a30; paint-order: stroke fill; }
+.rush .sign i.gap { width: 0.3em; }
+.rush .sign i.lit { color: #fff6ee; -webkit-text-stroke: 0; text-shadow: 0 0 0.06em #fff, 0 0 0.16em #ff5a52, 0 0 0.4em #ff2d2d, 0 0 0.8em #d7282f; }
+.rush .sign i.new { animation: rush-letter 0.55s cubic-bezier(0.2, 1.8, 0.4, 1); }
+.rush .sign.full i { animation: rush-party 0.4s infinite alternate; animation-delay: calc(var(--i) * -0.09s); }
+@keyframes rush-letter { 0% { scale: 2.6; rotate: 18deg; } 100% { scale: 1; rotate: 0deg; } }
+@keyframes rush-party { from { translate: 0 0.07em; } to { translate: 0 -0.11em; } }
+
+/* What they want: a bubble over each head, one food to a basket, running out of patience along the bottom. */
+.rush .want { position: absolute; left: 0; top: 0; display: flex; gap: calc(var(--w) * 0.8); padding: calc(var(--w) * 1.1) calc(var(--w) * 1.2) calc(var(--w) * 2.5); border-radius: calc(var(--w) * 5); background: #fffdf6; border: calc(var(--w) * 0.75) solid #1c1210; box-shadow: 0 calc(var(--w) * 0.8) 0 #1c121066; }
+.rush .want::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--w) * -2.6); width: calc(var(--w) * 3); height: calc(var(--w) * 3); background: #fffdf6; border: solid #1c1210; border-width: 0 calc(var(--w) * 0.75) calc(var(--w) * 0.75) 0; transform: translateX(-50%) rotate(45deg); }
+.rush .want b { position: relative; width: calc(var(--w) * 10.6); height: calc(var(--w) * 10.6); border-radius: 50%; background: var(--c); display: grid; place-items: center; font-size: calc(var(--w) * 6.6); font-weight: 400; box-shadow: inset 0 calc(var(--w) * -0.9) 0 #0002; }
+.rush .want.n2 b { width: calc(var(--w) * 9.2); height: calc(var(--w) * 9.2); font-size: calc(var(--w) * 5.6); }
+.rush .want.n3 { gap: calc(var(--w) * 0.4); padding-left: calc(var(--w) * 0.8); padding-right: calc(var(--w) * 0.8); }
+.rush .want.n3 b { width: calc(var(--w) * 7.7); height: calc(var(--w) * 7.7); font-size: calc(var(--w) * 4.6); }
+.rush .want b.done { background: #1f9d55; }
+.rush .want b.done span { opacity: 0; }
+.rush .want b.done::after { content: '✓'; position: absolute; font-weight: 900; font-size: 1em; color: #fff; }
+.rush .want u { position: absolute; z-index: 1; left: 12%; right: 12%; bottom: calc(var(--w) * 0.75); height: calc(var(--w) * 1.1); border-radius: 9px; background: #1c121022; overflow: hidden; }
+.rush .want u::before { content: ''; position: absolute; inset: 0; background: var(--p, #1f9d55); transform-origin: left; transform: scaleX(var(--left, 1)); border-radius: 9px; }
+.rush .want.hurry { animation: rush-hurry 0.16s infinite alternate; }
+@keyframes rush-hurry { from { rotate: -1.6deg; } to { rotate: 1.6deg; } }
+.rush .want.matt { background: #ffe9a8; }
+.rush .want.matt::after { background: #ffe9a8; }
+
+/* The dial on the front of each fryer: what's in there and how it's coming. */
+.rush .dial { position: absolute; left: 0; top: 0; width: calc(var(--w) * 12); height: calc(var(--w) * 12); border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c) calc(var(--p) * 1turn), #12161a 0); border: calc(var(--w) * 0.7) solid #12161a; font-size: calc(var(--w) * 5); }
+.rush .dial::before { content: ''; position: absolute; inset: 19%; border-radius: 50%; background: var(--f); }
+.rush .dial span { position: relative; }
+.rush .dial.golden { box-shadow: 0 0 calc(var(--w) * 4) #ffd23f, 0 0 0 calc(var(--w) * 0.8) #ffd23f; }
+.rush .dial.late { box-shadow: 0 0 calc(var(--w) * 4) #ff3b1f; }
+.rush .tubname { position: absolute; left: 0; top: 0; font-weight: 900; font-size: calc(var(--w) * 5.4); white-space: nowrap; text-align: center; text-shadow: 0 0.35vh 0 #0007; line-height: 1.05; }
+.rush .tubname em { display: block; font-style: normal; font-size: 1.7em; }
+
+.rush .pop { position: absolute; left: 0; top: 0; font-weight: 900; white-space: nowrap; font-size: calc(var(--w) * var(--s, 7)); color: var(--c, #fff); -webkit-text-stroke: 0.16em #1c1210; paint-order: stroke fill; animation: rush-pop 0.95s cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
+@keyframes rush-pop { 0% { scale: 0.3; opacity: 1; } 18% { scale: 1.15; } 30% { scale: 1; } 70% { opacity: 1; translate: 0 -3vh; } 100% { opacity: 0; translate: 0 -5vh; } }
+.rush .shout { position: absolute; left: 50%; top: 47%; width: 100vw; text-align: center; font-weight: 900; font-size: calc(var(--w) * 17); line-height: 0.95; color: #ffd84d; -webkit-text-stroke: 0.13em #1c1210; paint-order: stroke fill; transform: translate(-50%, -50%) rotate(-4deg); animation: rush-shout 1.25s cubic-bezier(0.2, 1.5, 0.4, 1) forwards; }
+.rush .shout.small { font-size: calc(var(--w) * 11); }
+@keyframes rush-shout { 0% { scale: 3; opacity: 0; } 16% { scale: 0.94; opacity: 1; } 24%, 76% { scale: 1; opacity: 1; } 100% { scale: 1.3; opacity: 0; } }
+
+.rush .hand { position: absolute; left: 0; top: 0; font-size: calc(var(--w) * 15); filter: drop-shadow(0 0.5vh 0 #0006); will-change: transform; }
+
+.rush .marquee { position: absolute; inset: 0; background: linear-gradient(#1c121000 45%, #1c1210d9 78%); }
+.rush .marquee .go { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); white-space: nowrap; font-weight: 900; font-size: calc(var(--w) * 13); color: #ffd84d; -webkit-text-stroke: 0.12em #1c1210; paint-order: stroke fill; animation: rush-throb 0.55s ease-in-out infinite alternate; }
+.rush .marquee .record { position: absolute; left: 0; right: 0; bottom: 8.6%; text-align: center; font-weight: 800; font-size: calc(var(--w) * 4.6); }
+.rush .marquee .old, .rush .marquee .snd { pointer-events: auto; position: absolute; bottom: 2.4%; padding: 10px 14px; border-radius: 99px; background: #0008; color: #fffc; font-weight: 700; font-size: max(12px, calc(var(--w) * 3.2)); }
+.rush .marquee .old { left: 14px; }
+.rush .marquee .snd { right: 14px; }
+
+.rush .end { position: absolute; inset: 0; background: #1c1210b8; display: grid; place-items: center; pointer-events: auto; }
+.rush .card { width: calc(var(--w) * 88); background: #fff3da; color: #1c1210; border: calc(var(--w) * 1.1) solid #1c1210; border-radius: calc(var(--w) * 6); text-align: center; padding: calc(var(--w) * 5) calc(var(--w) * 4); animation: rush-card 0.45s cubic-bezier(0.2, 1.5, 0.4, 1); font-weight: 800; }
+@keyframes rush-card { from { translate: 0 60vh; rotate: 8deg; } }
+.rush .card .rank { font-size: calc(var(--w) * 9.4); font-weight: 900; color: #d7282f; line-height: 1; }
+.rush .card .take { font-size: calc(var(--w) * 19); font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rush .card .rec { display: inline-block; background: #1f9d55; color: #fff; border-radius: 99px; padding: 0.25em 0.9em; font-size: calc(var(--w) * 4.6); }
+.rush .card .rec.no { background: none; color: #1c1210aa; }
+.rush .card .facts { display: grid; grid-template-columns: repeat(3, 1fr); margin: calc(var(--w) * 4) 0; font-size: calc(var(--w) * 3.5); }
+.rush .card .facts b { display: block; font-size: calc(var(--w) * 9); font-weight: 900; line-height: 1.1; }
+.rush .card .says { display: flex; align-items: center; gap: calc(var(--w) * 3); text-align: left; font-size: calc(var(--w) * 4.3); margin-bottom: calc(var(--w) * 4); }
+.rush .card .says svg { width: calc(var(--w) * 17); flex: none; }
+.rush .card .again { width: 100%; padding: calc(var(--w) * 4); border-radius: calc(var(--w) * 4); background: #d7282f; color: #fff; font-weight: 900; font-size: calc(var(--w) * 8.4); box-shadow: 0 calc(var(--w) * 1.4) 0 #8b1116; }
+.rush .card .again:active { transform: translateY(calc(var(--w) * 1)); box-shadow: 0 calc(var(--w) * 0.4) 0 #8b1116; }
+.rush .fb-tab { top: 45.5%; }
+@media (prefers-reduced-motion: reduce) { .rush .marquee .go, .rush .want.hurry, .rush .sign.full i { animation: none; } }
