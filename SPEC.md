@@ -335,24 +335,33 @@ Fryers in front (two Pitcos, four baskets; the Castle 350 is wings only, out of 
     the very least emulate the experience of a frycook at STL Toasted specifically... I'd like the design to iron out a
     lot of friction. It doesn't at all need to perfectly simulate the experience, but it needs to be authentic to that
     experience." So it was rebuilt the same day as **the cook's view of a lunch shift** (`src/rush/`, numbers and
-    Matt's extra lines in `src/config/rush.ts`): eleven to three in two minutes, one screen, the real steps in their
-    real order, one stroke each.
-    - *The line.* A ticket prints (the name, the count, a day-dot, a swap in red) and its box is on the table with the
-      name going on the lid in Sharpie. **Drop:** tap a bag; the count the ticket wants goes in a basket, hangs a
-      moment, drops, and the timer clicks on and counts down the real minutes (BEEF 4:45). **Batch:** tap again before
-      it drops and the next ticket's go in with them. **Pull:** drag the basket down to the steel bowl. **Salt and
-      toss:** flick (or tap) the bowl; they go up through the salt and land in the boxes that want them, 3-2-1 or
-      4-3-2-1 with the cup in the corner. **Sauce:** tap the pan; its tape has the day-dots of what it goes out with.
-      **Send:** tap the box; parsley, parm, lid, ticket on the spike.
-    - *True to the line.* You see tickets and names, not faces. Ravs burst, they don't burn. Gooey gets powdered sugar.
-      Extra ravs are Matt's. Lunch hits at half twelve, there's a breath about two, last call is before three.
-      Prices are the menu's. Matt is in the window and says one thing at a time, about what just happened.
-    - *Friction out.* Counting, aiming, draining, choosing a box, naming it, arranging, the walk to a station. Nothing
-      you didn't choose to risk costs food: pulled early, it goes back in the oil; a wrong sauce doesn't pour.
-    - *GET TOASTED* is flow, not a power-up: all ten letters lit (a golden box is one, a batch is another) and for
-      twelve seconds the oil's fast, nothing bursts, nobody minds waiting, and the only thing slowing you down is you.
-    - *Measured with simulated cooks and a touch bot:* first box out in about ten seconds; almost no time with nothing
-      to do; a stranger gets about 9 boxes out ($140), a casual player 21, a quick one 33 ($890).
+    Matt's extra lines in `src/config/rush.ts`): eleven to three in two and a half minutes, one screen, the real steps in
+    their real order.
+    - *The hands are back (Dan, after the first cut of it: "closer but not quite granular enough. Give me more
+      friction").* The first cut was one stroke a step: the count, the salt and the sauce did themselves, which is
+      managing a fryer, not working one. The rule now: **friction lives in the craft. Every corner can be cut when
+      you're slammed; the box shows it, and so does the tip.**
+      - *Count.* A tap on a bag is one rav, exactly. Hold it and they keep coming; it catches for a beat on a number a
+        ticket wants, so letting go on six is a thing a thumb learns. Miscount and you're short, or Matt eats.
+        Keep holding past six to sixteen and you've batched two tickets.
+      - *Drop and pull.* Tap a basket down, and the timer clicks on and counts the real minutes; tap it up on the beep.
+      - *Drain.* It hangs on its bar and drips. It isn't cooking, so it'll wait. Bowl it dripping and it's greasy.
+      - *Salt and toss.* Drag it to the steel bowl. Each up-stroke (or tap) is a pinch and a toss: three is right,
+        seven is a salt lick. Powdered sugar for a gooey. Carry straight on down to the box in the same motion.
+      - *Pour.* The bowl tips where you hold it, a rav at a time, 3-2-1 or 4-3-2-1. Which box is your call.
+      - *Sauce.* Hold the ladle over the cup and let go on the line. Over is on the table and you start again.
+      - *Dress.* Rub parsley and parm on with a finger; it lands where you rubbed. Then tap it shut.
+      - *Five marks a box:* golden, drained, salted, sauced to the line, dressed. Each one tips; all five is PERFECT.
+        The first one that's off is what you hear about. Two thumbs can do two things: ladle with one, pull with the other.
+    - *True to the line.* You see tickets and names, not faces. Ravs burst, they don't burn. Extra ravs are Matt's.
+      Lunch hits at half twelve, there's a breath about two, last call is before three. Prices are the menu's. Matt is
+      in the window and says one thing at a time, about what just happened.
+    - *Still ironed out:* choosing a box, naming it, laying the ravs out, the walk to a station. Nothing you didn't
+      choose to risk costs food: pulled early, it goes back in the oil.
+    - *GET TOASTED* is flow, not a power-up: all ten letters lit (a good box is one, a perfect one two, a batch one)
+      and for fifteen seconds the oil's fast, nothing bursts, nobody minds waiting, and the only limit is your hands.
+    - *Measured with simulated cooks:* a stranger gets about 8 boxes out in a shift, a casual player 17, a quick one 23.
+      First box out in 12 to 16 seconds. (Balance: `Ghost` in `src/rush/sim.ts`, which also plays the title.)
     - *Not the Arch slingshot,* unless it can be made compelling (Dan: "it doesn't feel good, yet").
     - The full kitchen is one tap away on the title (or `?v=kitchen`), unchanged but for smaller ravs in the freezer
       and free misses.

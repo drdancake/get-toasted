@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RUSH, type RushFlavor, type RushSauce } from '../config/rush';
 import { bowlModel, clamshellModel, rampColor, ravGeometry, SAUCE_COLORS, stageBasketModel, wallModel, woodMaterial } from '../render/models';
 import { quality } from '../render/quality';
-import { flavorOf, ready, type Basket, type RushSim, type Ticket } from './sim';
+import { flavorOf, ready, packed, type Basket, type RushSim, type Ticket } from './sim';
 
 // The line, drawn the way the cook sees it: tickets over two fryers, the steel table with the bowl and
 // the sauces, the boxes you're filling, and the freezer at your hip. One camera, square on; the world is
@@ -14,6 +14,10 @@ export const ROW = { rail: 6.62, basket: 2.55, dial: 0.72, table: -1.35, box: -4
 /** How far back a box's lid sits open. */
 const LID = Math.PI * 0.53;
 const BURNT = new THREE.Color('#5a2f14');
+
+const CRUMB = new THREE.BoxGeometry(1, 0.5, 0.7);
+const PARSLEY = new THREE.MeshBasicMaterial({ color: '#2f8f2a' });
+const PARM = new THREE.MeshBasicMaterial({ color: '#fffbe8' });
 
 type Place = { kind: 'basket' | 'bowl' | 'box'; i: number };
 interface Rav {
@@ -45,6 +49,8 @@ interface BoxView {
   ticket: Ticket | null;
   pop: number;
   bump: number;
+  /** The parsley and parm on it (it stays through a cup being set in). */
+  green: THREE.Group;
 }
 interface Leaving {
   box: BoxView;
@@ -93,7 +99,8 @@ export class RushView {
   pans: { group: THREE.Group; ladle: THREE.Group; kick: number; glow: THREE.MeshBasicMaterial }[] = [];
   bowl = new THREE.Group();
   bowlPos = new THREE.Vector3();
-  bowlDip = 0;
+  /** Where the hand has the bowl, or null when it's on the table. */
+  bowlFinger: THREE.Vector3 | null = null;
   private bowlKick = 0;
   private bowlGlow!: THREE.MeshBasicMaterial;
   private stage = new THREE.Group();
@@ -298,7 +305,7 @@ export class RushView {
       const pos = new THREE.Vector3(this.boxX(i), ROW.box - 0.1, 6);
       group.position.copy(pos);
       S.add(group);
-      const b: BoxView = { group, model: null, pos, ticket: null, pop: 1, bump: 0 };
+      const b: BoxView = { group, model: null, pos, ticket: null, pop: 1, bump: 0, green: new THREE.Group() };
       const t = had[i]?.ticket;
       if (t) this.dressBox(b, t);
       return b;
@@ -358,6 +365,7 @@ export class RushView {
     const m = clamshellModel(2.55, 0.5, 2.15, { paper: true, small: false, cups: t.cups.filter((c) => c.in).map((c) => c.sauce), cupSlots: t.cups.length, bigCups: n >= 10 || (first!.flavor === 'gooey' && n > 1), label: { name: t.name, order }, lidOpen: LID });
     m.rotation.x = 0.95;
     m.scale.setScalar(this.u * 0.99);
+    m.add(b.green);
     b.model = m;
     b.group.add(m);
   }
@@ -366,6 +374,7 @@ export class RushView {
 
   print(i: number, t: Ticket) {
     const b = this.boxes[i]!;
+    b.green = new THREE.Group();
     this.dressBox(b, t);
     b.pop = 0;
   }
@@ -382,16 +391,14 @@ export class RushView {
     r.fly = { from: this.at(r, new THREE.Vector3()).clone(), t: 0, dur: 0.55, delay, arc: 3 };
   }
 
-  load(i: number, flavor: RushFlavor, n: number, from: number, landed: (k: number) => void) {
+  /** One frozen rav, out of the bag and into the basket. */
+  load(i: number, flavor: RushFlavor, slot: number, landed: () => void) {
     const bag = this.bags[RUSH.flavors.findIndex((f) => f.id === flavor)]!;
     bag.kick = 1;
-    const raw = new THREE.Color(flavorOf(flavor).raw);
-    const each = Math.min(0.035, 0.24 / n);
-    for (let k = 0; k < n; k++)
-      this.ravs.push({
-        flavor, color: raw.clone(), place: { kind: 'basket', i }, slot: from + k, yaw: Math.random() * 6, tilt: (Math.random() - 0.5) * 0.5, spin: Math.random() * 9, gone: false,
-        fly: { from: bag.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.3 * this.u, 0.9, 6)), t: 0, dur: 0.34, delay: k * each, arc: 2.2, land: () => landed(k) },
-      });
+    this.ravs.push({
+      flavor, color: new THREE.Color(flavorOf(flavor).raw), place: { kind: 'basket', i }, slot, yaw: Math.random() * 6, tilt: (Math.random() - 0.5) * 0.5, spin: Math.random() * 9, gone: false,
+      fly: { from: bag.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.3 * this.u, 0.9, 6)), t: 0, dur: 0.3, delay: 0, arc: 2.2, land: landed },
+    });
   }
   plunge(i: number) {
     const b = this.baskets[i]!;
@@ -412,30 +419,43 @@ export class RushView {
     });
     window.setTimeout(() => (this.bowlKick = 1), 220);
   }
-  /** Up out of the bowl through the salt, and down into the boxes. */
-  toss(to: { box: number; n: number; at: number }[], extra: number, sweet: boolean, landed: (k: number, box: number, last: boolean) => void) {
+  /** A pinch, and up they go, and back down into the bowl. */
+  toss(sweet: boolean) {
     this.bowlKick = 1.6;
-    const mine = this.ravs.filter((r) => r.place.kind === 'bowl' && !r.gone);
-    let k = 0;
-    const each = Math.min(0.045, 0.42 / Math.max(1, mine.length));
-    for (const x of to)
-      for (let j = 0; j < x.n; j++) {
-        const r = mine[k];
-        if (!r) break;
-        const from = this.at(r, new THREE.Vector3()).clone().setZ(14);
-        r.place = { kind: 'box', i: x.box };
-        r.slot = x.at + j;
-        const n = k++;
-        const last = j === x.n - 1;
-        r.fly = { from, t: 0, dur: 0.5, delay: n * each, arc: 4.4, land: () => { this.boxes[x.box]!.bump = 1; landed(n, x.box, last); } };
+    for (const r of this.ravs)
+      if (r.place.kind === 'bowl' && !r.gone) {
+        r.yaw = Math.random() * 6;
+        r.fly = { from: this.at(r, new THREE.Vector3()).clone().setZ(14), t: 0, dur: 0.34 + Math.random() * 0.1, delay: 0, arc: 1.7 + Math.random() * 1.1 };
       }
-    for (let j = 0; j < extra; j++) {
-      const r = mine[k++];
-      if (r) this.bin(r, j * 0.05);
-    }
-    // Salt. (Powdered sugar, for a gooey.)
-    const { x, y } = this.bowlPos;
-    for (let i = 0; i < 34; i++) this.specks.push({ x: x + (Math.random() - 0.5) * 2.4, y: y + 2 + Math.random() * 1.6, z: 15, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2, g: 13, life: 0.75, max: 0.75, size: sweet ? 0.06 : 0.035 + Math.random() * 0.03, color: '#ffffff' });
+    const { x, y } = this.bowl.position;
+    for (let i = 0; i < 20; i++) this.specks.push({ x: x + (Math.random() - 0.5) * 2, y: y + 1.6 + Math.random() * 1.2, z: 17, vx: (Math.random() - 0.5) * 2, vy: Math.random() * 2, g: 13, life: 0.55, max: 0.55, size: sweet ? 0.06 : 0.035 + Math.random() * 0.03, color: '#ffffff' });
+  }
+  /** One rav off the lip of the bowl and into its place in the box. */
+  pour(box: number, slot: number, landed: () => void) {
+    const mine = this.ravs.filter((r) => r.place.kind === 'bowl' && !r.gone);
+    const r = mine[mine.length - 1];
+    if (!r) return;
+    const from = this.at(r, new THREE.Vector3()).clone().setZ(14);
+    r.place = { kind: 'box', i: box };
+    r.slot = slot;
+    r.fly = { from, t: 0, dur: 0.2, delay: 0, arc: 0.5, land: () => { this.boxes[box]!.bump = 0.6; landed(); } };
+  }
+  /** What nobody ordered is Matt's. */
+  eat() {
+    this.ravs.filter((r) => r.place.kind === 'bowl' && !r.gone).forEach((r, j) => this.bin(r, j * 0.05));
+  }
+  /** A pinch of green and white where the finger is. */
+  sprinkle(i: number, x: number, y: number) {
+    const b = this.boxes[i]!;
+    if (!b.model) return;
+    this.specks.push({ x: x + (Math.random() - 0.5) * 0.5, y: y + 0.9, z: 25, vx: 0, vy: -4, g: 8, life: 0.18, max: 0.18, size: 0.05, color: Math.random() < 0.5 ? '#3f8f2c' : '#fff7dc' });
+    if (b.green.children.length > 46) return;
+    const p = b.model.worldToLocal(new THREE.Vector3(x + (Math.random() - 0.5) * 0.5, y, b.group.position.z));
+    const m = new THREE.Mesh(CRUMB, Math.random() < 0.55 ? PARSLEY : PARM);
+    m.position.set(THREE.MathUtils.clamp(p.x, -1.05, 1.05), 0.52, THREE.MathUtils.clamp(p.z * 1.6 + (Math.random() - 0.5) * 0.9, -0.85, 0.85));
+    m.rotation.set(Math.random() * 6, Math.random() * 6, 0);
+    m.scale.setScalar(0.05 + Math.random() * 0.045);
+    b.green.add(m);
   }
   cup(i: number, sauce: RushSauce, landed: () => void) {
     const p = this.pans[RUSH.sauces.findIndex((s) => s.id === sauce)]!;
@@ -452,7 +472,7 @@ export class RushView {
       landed();
     } });
   }
-  /** Parsley, parm, the lid, and out. */
+  /** The lid, and out. */
   send(i: number) {
     const b = this.boxes[i]!;
     if (!b.model || !b.ticket) return;
@@ -466,7 +486,6 @@ export class RushView {
     group.add(b.model);
     this.scene.add(group);
     this.leaving.push({ box: { ...b, group }, ravs: mine, t: 0 });
-    for (let k = 0; k < 26; k++) this.specks.push({ x: b.pos.x + (Math.random() - 0.5) * 2, y: b.pos.y + 1.4 + Math.random() * 0.8, z: 25, vx: (Math.random() - 0.5), vy: -2 - Math.random() * 3, g: 8, life: 0.4, max: 0.4, size: 0.04 + Math.random() * 0.03, color: k % 2 ? '#3f8f2c' : '#fff7dc' });
     b.model = null;
     b.ticket = null;
   }
@@ -493,6 +512,7 @@ export class RushView {
       b.ticket = null;
     }
     for (const b of this.baskets) b.finger = null;
+    this.bowlFinger = null;
   }
 
   spray(x: number, y: number, color: string, n: number, speed: number) {
@@ -525,7 +545,7 @@ export class RushView {
       const ring = k < 1 ? 0 : k < 7 ? 1 : 2;
       const a = ring === 1 ? k * 1.047 : k * 0.69;
       const rad = [0, 0.52, 0.86][ring]! * this.u;
-      return out.set(this.bowl.position.x + Math.cos(a) * rad, this.bowl.position.y + 0.08 + Math.sin(a) * rad * 0.62 + (ring === 0 ? 0.12 : 0), 12 + (ring === 0 ? 1.2 : 0.6 - Math.sin(a)));
+      return out.set(this.bowl.position.x + Math.cos(a) * rad, this.bowl.position.y + 0.08 + Math.sin(a) * rad * 0.62 + (ring === 0 ? 0.12 : 0), this.bowl.position.z + 3 + (ring === 0 ? 1.2 : 0.6 - Math.sin(a)));
     }
     const b = this.boxes[r.place.i]!;
     const n = b.ticket ? b.ticket.lines.reduce((s, l) => s + l.n, 0) : 6;
@@ -553,14 +573,16 @@ export class RushView {
     sim.baskets.forEach((s, i) => {
       const v = this.baskets[i]!;
       const d = s.flavor ? sim.doneness(s) : 'raw';
-      const golden = !!s.flavor && d === 'golden';
+      const golden = !!s.flavor && s.oil && d === 'golden';
+      const late = s.oil && d === 'late';
       const b = v.group.position;
       v.plunge *= Math.exp(-dt * 8);
       v.tip *= Math.exp(-dt * 7);
-      const inOil = !!s.flavor && s.hang <= 0;
+      const inOil = !!s.flavor && s.oil;
+      const hung = !!s.flavor && !s.oil && s.cooked > 0;
       const hop = golden && !v.finger ? Math.abs(Math.sin(T * 9)) * 0.2 : 0;
-      const tx = v.finger ? v.finger.x : v.pos.x + (d === 'late' ? Math.sin(T * 55) * 0.05 : 0);
-      const ty = v.finger ? v.finger.y : v.pos.y + (inOil ? Math.sin(T * 9 + i * 2) * 0.03 + hop - v.plunge * 0.25 : 0.42);
+      const tx = v.finger ? v.finger.x : v.pos.x + (late ? Math.sin(T * 55) * 0.05 : 0);
+      const ty = v.finger ? v.finger.y : v.pos.y + (inOil ? Math.sin(T * 9 + i * 2) * 0.03 + hop - v.plunge * 0.25 : hung ? 0.72 + (s.drip > 0 ? 0 : Math.abs(Math.sin(T * 6)) * 0.12) : 0.42);
       const k = ease(v.finger ? 34 : 18);
       b.x += (tx - b.x) * k;
       b.y += (ty - b.y) * k;
@@ -568,11 +590,13 @@ export class RushView {
       v.group.rotation.z = v.finger ? THREE.MathUtils.clamp((tx - b.x) * -0.25, -0.5, 0.5) : v.group.rotation.z * Math.exp(-dt * 10);
       v.group.scale.setScalar(u * (v.finger ? 1.08 : 1));
       v.group.updateMatrixWorld(true);
-      v.glow.color.set(d === 'late' ? '#ff3b1f' : '#ffd23f');
-      const g = golden ? 0.75 + 0.25 * Math.sin(T * 9) : s.flavor && d === 'late' ? 0.6 + 0.4 * Math.sin(T * 22) : 0;
+      v.glow.color.set(late ? '#ff3b1f' : '#ffd23f');
+      const g = golden ? 0.75 + 0.25 * Math.sin(T * 9) : late ? 0.6 + 0.4 * Math.sin(T * 22) : 0;
       v.glow.opacity += (g - v.glow.opacity) * ease(14);
       if (inOil && !v.finger && Math.random() < dt * (golden ? 20 : 14)) this.puff(v.pos.x, v.pos.y - 0.6 + Math.random() * 1.2, golden ? '#fff0a8' : '#ffd98a', 3.5);
-      if (s.flavor && (d === 'late' || d === 'burst') && Math.random() < dt * (d === 'burst' ? 50 : 14)) this.puff(b.x, b.y + 0.6, '#8a7568', 12, 0.12);
+      // Dripping dry.
+      if (hung && s.drip > 0 && Math.random() < dt * (10 + 45 * (s.drip / RUSH.drain))) this.specks.push({ x: b.x + (Math.random() - 0.5) * 1.5 * u, y: b.y - 0.35, z: 12, vx: 0, vy: -1, g: 14, life: 0.35, max: 0.35, size: 0.05 + Math.random() * 0.03, color: '#ffc23a' });
+      if (s.flavor && (late || d === 'burst') && Math.random() < dt * (d === 'burst' ? 50 : 14)) this.puff(b.x, b.y + 0.6, '#8a7568', 12, 0.12);
       if (s.flavor && d !== 'burst') {
         const f = flavorOf(s.flavor);
         rampColor(this.doneness(s, hot), this.col);
@@ -586,9 +610,16 @@ export class RushView {
     // The bowl.
     this.bowlKick *= Math.exp(-dt * 8);
     const bw = sim.bowl;
-    this.bowl.position.set(this.bowlPos.x, this.bowlPos.y + this.bowlKick * 0.35 - this.bowlDip * 0.25 + (bw ? Math.abs(Math.sin(T * 8)) * 0.07 : 0), 9);
-    this.bowl.rotation.z = Math.sin(T * 34) * 0.12 * this.bowlKick;
-    this.bowlGlow.opacity += ((bw ? 0.65 + 0.3 * Math.sin(T * 9) : 0) - this.bowlGlow.opacity) * ease(14);
+    const bf = this.bowlFinger;
+    const bp = this.bowl.position;
+    const over = sim.tipped !== null && !!bw;
+    const by = bf ? bf.y : this.bowlPos.y + this.bowlKick * 0.35 + (bw ? Math.abs(Math.sin(T * 8)) * 0.07 : 0);
+    bp.x += ((bf ? bf.x : this.bowlPos.x) - bp.x) * ease(bf ? 30 : 16);
+    bp.y += (by - bp.y) * ease(bf ? 30 : 22);
+    bp.z = bf ? 11.5 : 9;
+    const lean = over ? 0.5 : 0;
+    this.bowl.rotation.z += (lean + Math.sin(T * 34) * 0.12 * this.bowlKick - this.bowl.rotation.z) * ease(20);
+    this.bowlGlow.opacity += ((bw && !bf ? 0.65 + 0.3 * Math.sin(T * 9) : 0) - this.bowlGlow.opacity) * ease(14);
     // The sauces: one a box is waiting on glows.
     RUSH.sauces.forEach((s, i) => {
       const p = this.pans[i]!;
@@ -596,10 +627,12 @@ export class RushView {
       p.kick *= Math.exp(-dt * 7);
       p.group.position.x += ((on ? this.panX(i) : this.wide / 2 + 3) - p.group.position.x) * ease(7);
       const owed = sim.tickets.filter((t) => t?.cups.some((c) => c.sauce === s.id && !c.in));
-      const only = owed.some((t) => t!.lines.every((l) => l.boxed));
+      const only = owed.some((t) => packed(t!));
+      const pouring = sim.ladle === s.id;
+      if (pouring) p.kick = 0.5;
       p.glow.opacity += ((only ? 0.75 + 0.25 * Math.sin(T * 9) : owed.length ? 0.28 : 0) - p.glow.opacity) * ease(12);
       p.ladle.position.y = 0.32 + Math.sin(p.kick * Math.PI) * 0.9;
-      p.ladle.rotation.z = -0.35 - Math.sin(p.kick * Math.PI) * 0.8;
+      p.ladle.rotation.z = -0.35 - Math.sin(p.kick * Math.PI) * 1.2;
       if (s.id === 'marinara' && on && Math.random() < dt * 5) this.puff(p.group.position.x, p.group.position.y + 0.9, '#f3e9df', 4.6, 0.05);
     });
     // The boxes.
