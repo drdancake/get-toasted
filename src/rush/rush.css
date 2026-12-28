@@ -60,6 +60,30 @@
 .rush .sendit { position: absolute; left: 0; top: 0; background: #ffd23f; color: #1c1210; font-weight: 900; font-size: calc(var(--w) * 4.4); padding: 0.2em 0.7em; border-radius: 99px; border: 0.14em solid #1c1210; }
 .rush .sendit span { display: block; animation: rush-throb 0.25s infinite alternate; }
 
+.rush .sendit.bare { background: #fffdf6; }
+/* The count, over the basket you're filling. */
+.rush .count { position: absolute; left: 0; top: 0; font-weight: 900; font-size: calc(var(--w) * 11); color: #fff; -webkit-text-stroke: 0.16em #1c1210; paint-order: stroke fill; font-variant-numeric: tabular-nums; }
+.rush .count.hit { color: #ffd23f; font-size: calc(var(--w) * 14); }
+/* The cup you're filling: a clear one, with the line on it. */
+.rush .fillcup { position: absolute; left: 0; top: 0; width: calc(var(--w) * 15); height: calc(var(--w) * 17); background: #fffdf6e8; border: calc(var(--w) * 0.8) solid #1c1210; border-top-width: calc(var(--w) * 0.3); border-radius: calc(var(--w) * 1) calc(var(--w) * 1) calc(var(--w) * 4) calc(var(--w) * 4); overflow: hidden; }
+.rush .fillcup i { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill) * 100%); background: var(--sauce); border-top: calc(var(--w) * 0.5) solid #0002; }
+.rush .fillcup b { position: absolute; left: 0; right: 0; bottom: calc(var(--lo) * 100%); height: calc((var(--hi) - var(--lo)) * 100%); background: #ffd23f66; border: solid #1c1210; border-width: calc(var(--w) * 0.35) 0; }
+.rush .fillcup.on { border-color: #ffd23f; }
+.rush .fillcup.on b { background: #ffd23f; }
+.rush .fillcup.past { border-color: #ff3b1f; }
+.rush .fillcup.marinara { --sauce: #c8341d; }
+.rush .fillcup.ranch { --sauce: #cfd8b4; }
+.rush .fillcup.mascarpone { --sauce: linear-gradient(90deg, #f0d3df 55%, #8d2150 0); }
+/* The pinches in the bowl. */
+.rush .pinch { position: absolute; left: 0; top: 0; background: #1c1210; color: #fffdf6; font-weight: 900; font-size: calc(var(--w) * 3); padding: 0.25em 0.6em; border-radius: 99px; display: flex; gap: 0.35em; align-items: center; }
+.rush .pinch span { display: flex; gap: 0.22em; }
+.rush .pinch i { width: 0.75em; height: 0.75em; border-radius: 50%; background: #fff3; }
+.rush .pinch i.in { background: #fff; }
+.rush .pinch .ok i.in { background: #ffd23f; }
+.rush .pinch .over i.in { background: #ff5a48; }
+.rush .hand b { position: absolute; left: 50%; top: 96%; transform: translateX(-50%); white-space: nowrap; font-weight: 900; font-size: calc(var(--w) * 5); color: #ffd84d; -webkit-text-stroke: 0.18em #1c1210; paint-order: stroke fill; }
+.rush .hand.press { scale: 0.88; }
+
 /* Matt, in the window. */
 .rush .boss { position: absolute; right: calc(var(--w) * 1.5); display: flex; flex-direction: row-reverse; align-items: center; transform: translateY(-50%); }
 .rush .boss .face svg { display: block; width: calc(var(--w) * 14); }
