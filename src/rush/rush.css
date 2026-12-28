@@ -4,16 +4,18 @@
 .rush .ui { position: absolute; inset: 0; pointer-events: none; }
 .rush [hidden] { display: none !important; }
 .rush .top { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top) + 0.7vh) calc(var(--w) * 3) 0.7vh; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(#1c1210 70%, #1c121000); font-weight: 900; }
-.rush .cash { font-size: calc(var(--w) * 8.6); color: #ffd84d; text-shadow: 0 0.4vh 0 #000; font-variant-numeric: tabular-nums; min-width: 38%; transform-origin: left center; }
-.rush .clock { font-size: calc(var(--w) * 8.6); font-variant-numeric: tabular-nums; text-shadow: 0 0.4vh 0 #000; }
+.rush .cash { font-size: calc(var(--w) * 7); color: #ffd84d; text-shadow: 0 0.4vh 0 #000; font-variant-numeric: tabular-nums; min-width: 34%; transform-origin: left center; }
+.rush .clock { font-size: calc(var(--w) * 7); white-space: nowrap; font-variant-numeric: tabular-nums; text-shadow: 0 0.4vh 0 #000; }
+/* (The clock's the one on the wall: eleven to three.) */
+.rush .clock small { font-size: 0.42em; margin-left: 0.2em; opacity: 0.8; }
 .rush .clock.last { color: #ff5a48; animation: rush-throb 0.5s infinite alternate; }
-.rush .mult { min-width: 38%; text-align: right; font-size: calc(var(--w) * 8.6); color: #7dffb0; text-shadow: 0 0.4vh 0 #000; transform-origin: right center; }
+.rush .mult { min-width: 34%; text-align: right; white-space: nowrap; font-size: calc(var(--w) * 7); color: #7dffb0; text-shadow: 0 0.4vh 0 #000; transform-origin: right center; }
 .rush .mult small { font-size: 0.42em; opacity: 0.85; margin-right: 0.5em; letter-spacing: 1px; color: #fff; }
 .rush .bump { animation: rush-bump 0.24s ease-out; }
 @keyframes rush-bump { 0% { scale: 1; } 35% { scale: 1.28; } 100% { scale: 1; } }
 @keyframes rush-throb { to { scale: 1.16; } }
 
-.rush .sign { position: absolute; left: 0; right: 0; display: flex; justify-content: center; font-weight: 900; font-size: calc(var(--w) * 11.6); line-height: 1; transform: translateY(-50%) rotate(-2deg); letter-spacing: 0.02em; }
+.rush .sign { position: absolute; left: 0; right: calc(var(--w) * 14); display: flex; justify-content: center; font-weight: 900; font-size: calc(var(--w) * 10); line-height: 1; transform: translateY(-50%) rotate(-2deg); letter-spacing: 0.02em; }
 .rush .sign i { font-style: normal; color: #3a120e; -webkit-text-stroke: 0.05em #7a3a30; paint-order: stroke fill; }
 .rush .sign i.gap { width: 0.3em; }
 .rush .sign i.lit { color: #fff6ee; -webkit-text-stroke: 0; text-shadow: 0 0 0.06em #fff, 0 0 0.16em #ff5a52, 0 0 0.4em #ff2d2d, 0 0 0.8em #d7282f; }
@@ -22,31 +24,48 @@
 @keyframes rush-letter { 0% { scale: 2.6; rotate: 18deg; } 100% { scale: 1; rotate: 0deg; } }
 @keyframes rush-party { from { translate: 0 0.07em; } to { translate: 0 -0.11em; } }
 
-/* What they want: a bubble over each head, one food to a basket, running out of patience along the bottom. */
-.rush .want { position: absolute; left: 0; top: 0; display: flex; gap: calc(var(--w) * 0.8); padding: calc(var(--w) * 1.1) calc(var(--w) * 1.2) calc(var(--w) * 2.5); border-radius: calc(var(--w) * 5); background: #fffdf6; border: calc(var(--w) * 0.75) solid #1c1210; box-shadow: 0 calc(var(--w) * 0.8) 0 #1c121066; }
-.rush .want::after { content: ''; position: absolute; left: 50%; bottom: calc(var(--w) * -2.6); width: calc(var(--w) * 3); height: calc(var(--w) * 3); background: #fffdf6; border: solid #1c1210; border-width: 0 calc(var(--w) * 0.75) calc(var(--w) * 0.75) 0; transform: translateX(-50%) rotate(45deg); }
-.rush .want b { position: relative; width: calc(var(--w) * 10.6); height: calc(var(--w) * 10.6); border-radius: 50%; background: var(--c); display: grid; place-items: center; font-size: calc(var(--w) * 6.6); font-weight: 400; box-shadow: inset 0 calc(var(--w) * -0.9) 0 #0002; }
-.rush .want.n2 b { width: calc(var(--w) * 9.2); height: calc(var(--w) * 9.2); font-size: calc(var(--w) * 5.6); }
-.rush .want.n3 { gap: calc(var(--w) * 0.4); padding-left: calc(var(--w) * 0.8); padding-right: calc(var(--w) * 0.8); }
-.rush .want.n3 b { width: calc(var(--w) * 7.7); height: calc(var(--w) * 7.7); font-size: calc(var(--w) * 4.6); }
-.rush .want b.done { background: #1f9d55; }
-.rush .want b.done span { opacity: 0; }
-.rush .want b.done::after { content: '✓'; position: absolute; font-weight: 900; font-size: 1em; color: #fff; }
-.rush .want u { position: absolute; z-index: 1; left: 12%; right: 12%; bottom: calc(var(--w) * 0.75); height: calc(var(--w) * 1.1); border-radius: 9px; background: #1c121022; overflow: hidden; }
-.rush .want u::before { content: ''; position: absolute; inset: 0; background: var(--p, #1f9d55); transform-origin: left; transform: scaleX(var(--left, 1)); border-radius: 9px; }
-.rush .want.hurry { animation: rush-hurry 0.16s infinite alternate; }
-@keyframes rush-hurry { from { rotate: -1.6deg; } to { rotate: 1.6deg; } }
-.rush .want.matt { background: #ffe9a8; }
-.rush .want.matt::after { background: #ffe9a8; }
+/* The tickets, the way the printer spits them: the name, a line a flavor with its day-dot, a swap in red. A Sharpie dot goes on a line when its ravs go down. */
+.rush .tix { position: absolute; left: 0; top: 0; width: calc(var(--w) * 31.6); padding: calc(var(--w) * 2.2) calc(var(--w) * 1.4) calc(var(--w) * 2.6); background: #fbfaf5; color: #1c1c1c; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-weight: 800; font-size: calc(var(--w) * 4.1); line-height: 1.26; transform-origin: 50% 0; box-shadow: 0 calc(var(--w) * 1) calc(var(--w) * 2) #0007; clip-path: polygon(0 0, 100% 0, 100% 96%, 95% 100%, 90% 96%, 85% 100%, 80% 96%, 75% 100%, 70% 96%, 65% 100%, 60% 96%, 55% 100%, 50% 96%, 45% 100%, 40% 96%, 35% 100%, 30% 96%, 25% 100%, 20% 96%, 15% 100%, 10% 96%, 5% 100%, 0 96%); }
+.rush .tix.new { animation: rush-print 0.32s ease-out; }
+@keyframes rush-print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+.rush .tix.spiked { transition: translate 0.34s cubic-bezier(0.5, 0, 0.6, 1), rotate 0.34s, scale 0.34s; translate: 0 -30vh; rotate: 14deg; scale: 0.7; }
+.rush .tix.walked { transition: translate 0.5s ease-in, rotate 0.5s, opacity 0.5s; translate: 0 26vh; rotate: -16deg; opacity: 0; background: #ffd0c8; }
+.rush .tix u { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--w) * 1.3); background: #1c121022; }
+.rush .tix u::before { content: ''; position: absolute; inset: 0; background: var(--p, #1f9d55); transform-origin: left; transform: scaleX(var(--left, 1)); }
+.rush .tix strong { display: block; font-size: 0.86em; border-bottom: 0.1em dashed #1c1c1c66; margin-bottom: 0.15em; white-space: nowrap; }
+.rush .tix p { margin: 0; white-space: nowrap; display: flex; align-items: center; gap: 0.24em; letter-spacing: -0.05em; }
+.rush .tix p i { width: 0.62em; height: 0.62em; border-radius: 50%; background: var(--c); flex: none; }
+.rush .tix p.down::after { content: ''; width: 0.42em; height: 0.42em; border-radius: 50%; background: #1c1c1c; margin-left: auto; flex: none; }
+.rush .tix p.boxed { opacity: 0.42; text-decoration: line-through; }
+.rush .tix p.sub { color: #d7282f; padding-left: 0.9em; font-size: 0.88em; }
+.rush .tix.hurry { animation: rush-hurry 0.16s infinite alternate; }
+@keyframes rush-hurry { from { rotate: -1.3deg; } to { rotate: 1.3deg; } }
 
-/* The dial on the front of each fryer: what's in there and how it's coming. */
-.rush .dial { position: absolute; left: 0; top: 0; width: calc(var(--w) * 12); height: calc(var(--w) * 12); border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--c) calc(var(--p) * 1turn), #12161a 0); border: calc(var(--w) * 0.7) solid #12161a; font-size: calc(var(--w) * 5); }
-.rush .dial::before { content: ''; position: absolute; inset: 19%; border-radius: 50%; background: var(--f); }
-.rush .dial span { position: relative; }
-.rush .dial.golden { box-shadow: 0 0 calc(var(--w) * 4) #ffd23f, 0 0 0 calc(var(--w) * 0.8) #ffd23f; }
-.rush .dial.late { box-shadow: 0 0 calc(var(--w) * 4) #ff3b1f; }
-.rush .tubname { position: absolute; left: 0; top: 0; font-weight: 900; font-size: calc(var(--w) * 5.4); white-space: nowrap; text-align: center; text-shadow: 0 0.35vh 0 #0007; line-height: 1.05; }
-.rush .tubname em { display: block; font-style: normal; font-size: 1.7em; }
+/* The timers: what the wall says, counting down the real minutes. */
+.rush .lcd { position: absolute; left: 0; top: 0; width: calc(var(--w) * 21); padding: calc(var(--w) * 0.5) 0; border-radius: calc(var(--w) * 1); background: #12090a; border: calc(var(--w) * 0.5) solid #1f3f96; text-align: center; font: 700 calc(var(--w) * 5) / 1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #ff4a3d; text-shadow: 0 0 calc(var(--w) * 1.4) #ff3b2f; font-variant-numeric: tabular-nums; }
+.rush .lcd small { display: block; font-size: 0.52em; color: #111; background: #f4f1e6; text-shadow: none; margin: calc(var(--w) * 0.5) calc(var(--w) * 1) 0; padding: 0.1em 0; letter-spacing: 0.04em; border-left: 0.6em solid var(--c); }
+.rush .lcd.off { color: #44201d; text-shadow: none; }
+.rush .lcd.golden { color: #ffd23f; text-shadow: 0 0 calc(var(--w) * 2) #ffd23f; border-color: #ffd23f; animation: rush-blink 0.28s infinite alternate; }
+.rush .lcd.late { color: #ff3b1f; border-color: #ff3b1f; animation: rush-blink 0.12s infinite alternate; }
+@keyframes rush-blink { to { filter: brightness(1.7); } }
+
+/* Tape on the sauces, with the day-dots of what they go out with. */
+.rush .tape { position: absolute; left: 0; top: 0; background: #f4f1e6; color: #1c1c1c; font-weight: 800; font-size: calc(var(--w) * 2.5); letter-spacing: -0.03em; padding: 0.15em 0.3em 0.25em; text-align: center; line-height: 1.1; white-space: nowrap; box-shadow: 0 1px 2px #0006; }
+.rush .tape b { display: block; }
+.rush .tape i { display: inline-block; margin: 0 0.12em; width: 0.9em; height: 0.9em; vertical-align: middle; border-radius: 50%; background: var(--c); }
+/* The name, in Sharpie, on the front of the box. */
+.rush .ink { position: absolute; left: 0; top: 0; font: 700 calc(var(--w) * 5.4) / 1 "Marker Felt", "Chalkboard SE", "Comic Sans MS", cursive; color: #17171a; white-space: nowrap; }
+.rush .ink span { display: block; opacity: 0.9; rotate: -2.5deg; animation: rush-ink 0.5s 0.15s linear both; }
+@keyframes rush-ink { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% -5% -20% 0); } }
+.rush .sendit { position: absolute; left: 0; top: 0; background: #ffd23f; color: #1c1210; font-weight: 900; font-size: calc(var(--w) * 4.4); padding: 0.2em 0.7em; border-radius: 99px; border: 0.14em solid #1c1210; }
+.rush .sendit span { display: block; animation: rush-throb 0.25s infinite alternate; }
+
+/* Matt, in the window. */
+.rush .boss { position: absolute; right: calc(var(--w) * 1.5); display: flex; flex-direction: row-reverse; align-items: center; transform: translateY(-50%); }
+.rush .boss .face svg { display: block; width: calc(var(--w) * 14); }
+.rush .boss .face.talk { animation: rush-talk 0.14s 6 alternate; }
+@keyframes rush-talk { to { translate: 0 -5%; rotate: 3deg; } }
+.rush .boss .says { background: #fffdf6; color: #1c1210; border: calc(var(--w) * 0.7) solid #1c1210; border-radius: calc(var(--w) * 3); padding: calc(var(--w) * 1.6) calc(var(--w) * 2.4); font-weight: 800; font-size: calc(var(--w) * 4); line-height: 1.15; max-width: calc(var(--w) * 62); margin-right: calc(var(--w) * 1); animation: rush-bump 0.2s ease-out; }
 
 .rush .pop { position: absolute; left: 0; top: 0; font-weight: 900; white-space: nowrap; font-size: calc(var(--w) * var(--s, 7)); color: var(--c, #fff); -webkit-text-stroke: 0.16em #1c1210; paint-order: stroke fill; animation: rush-pop 0.95s cubic-bezier(0.2, 1.4, 0.4, 1) forwards; }
 @keyframes rush-pop { 0% { scale: 0.3; opacity: 1; } 18% { scale: 1.15; } 30% { scale: 1; } 70% { opacity: 1; translate: 0 -3vh; } 100% { opacity: 0; translate: 0 -5vh; } }
@@ -76,5 +95,5 @@
 .rush .card .says svg { width: calc(var(--w) * 17); flex: none; }
 .rush .card .again { width: 100%; padding: calc(var(--w) * 4); border-radius: calc(var(--w) * 4); background: #d7282f; color: #fff; font-weight: 900; font-size: calc(var(--w) * 8.4); box-shadow: 0 calc(var(--w) * 1.4) 0 #8b1116; }
 .rush .card .again:active { transform: translateY(calc(var(--w) * 1)); box-shadow: 0 calc(var(--w) * 0.4) 0 #8b1116; }
-.rush .fb-tab { top: 45.5%; }
-@media (prefers-reduced-motion: reduce) { .rush .marquee .go, .rush .want.hurry, .rush .sign.full i { animation: none; } }
+.rush .fb-tab { top: 21%; padding: 7px 4px; }
+@media (prefers-reduced-motion: reduce) { .rush .marquee .go, .rush .tix.hurry, .rush .sign.full i { animation: none; } }

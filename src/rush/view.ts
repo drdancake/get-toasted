@@ -1,42 +1,55 @@
 import * as THREE from 'three';
-import { RUSH, type RushFlavor } from '../config/rush';
-import { PALETTE, rampColor, ravGeometry, stageBasketModel, wallModel, woodMaterial } from '../render/models';
+import { RUSH, type RushFlavor, type RushSauce } from '../config/rush';
+import { bowlModel, clamshellModel, rampColor, ravGeometry, SAUCE_COLORS, stageBasketModel, wallModel, woodMaterial } from '../render/models';
 import { quality } from '../render/quality';
-import { GuestView } from './guest';
-import { flavorOf, type RushSim, type Vat } from './sim';
+import { flavorOf, ready, type Basket, type RushSim, type Ticket } from './sim';
 
-// The Rush, drawn: customers behind a checkered counter, three fryers, three tubs. One camera, square on;
-// the world is always 18 tall and as wide as the screen is, so nothing moves from a phone to the cabinet.
+// The line, drawn the way the cook sees it: tickets over two fryers, the steel table with the bowl and
+// the sauces, the boxes you're filling, and the freezer at your hip. One camera, square on; the world is
+// 18 tall and as wide as the screen, so nothing moves from a phone to the cabinet.
+// Every rav is one rav from the bag to the box: nothing is swapped for a picture of itself.
 
 const TALL = 18;
-export const ROW = { sign: 6.55, bubble: 4.75, head: 2.35, counter: 0.55, vat: -2.75, dial: -4.55, tub: -7.05 };
-const RAW = '#fbf1da';
+export const ROW = { rail: 6.62, basket: 2.55, dial: 0.72, table: -1.35, box: -4.42, bag: -7.35 };
+/** How far back a box's lid sits open. */
+const LID = Math.PI * 0.53;
+const BURNT = new THREE.Color('#5a2f14');
 
-interface Fly {
-  mesh: THREE.Mesh;
-  from: THREE.Vector3;
-  to: () => THREE.Vector3;
-  t: number;
-  dur: number;
-  delay: number;
-  arc: number;
-  s0: number;
-  s1: number;
-  spin: THREE.Vector3;
-  done: () => void;
+type Place = { kind: 'basket' | 'bowl' | 'box'; i: number };
+interface Rav {
+  flavor: RushFlavor;
+  color: THREE.Color;
+  place: Place;
+  slot: number;
+  yaw: number;
+  tilt: number;
+  /** In the air: where from, how far along, how long, how high; what happens when it lands. */
+  fly: { from: THREE.Vector3; t: number; dur: number; delay: number; arc: number; land?: () => void } | null;
+  spin: number;
+  /** Matt's: it leaves the screen instead. */
+  gone: boolean;
 }
-interface VatView {
-  basket: THREE.Group;
-  ravs: THREE.Mesh[];
-  mat: THREE.MeshStandardMaterial;
+interface BasketView {
+  group: THREE.Group;
+  tilt: THREE.Group;
   glow: THREE.MeshBasicMaterial;
-  oil: THREE.MeshStandardMaterial;
   pos: THREE.Vector3;
-  /** Where the finger has it, or null. */
   finger: THREE.Vector3 | null;
-  shown: number;
   plunge: number;
-  kick: number;
+  tip: number;
+}
+interface BoxView {
+  group: THREE.Group;
+  model: THREE.Group | null;
+  pos: THREE.Vector3;
+  ticket: Ticket | null;
+  pop: number;
+  bump: number;
+}
+interface Leaving {
+  box: BoxView;
+  ravs: Rav[];
+  t: number;
 }
 interface Speck {
   x: number;
@@ -48,55 +61,87 @@ interface Speck {
   life: number;
   max: number;
   size: number;
+  color: string;
 }
+
+/** A six is three, two, one and the cup in the corner; a ten is four, three, two, one. (Dan's layouts.) */
+function boxSlot(total: number, k: number, out: THREE.Vector3) {
+  const side = total >= 10 ? 4 : total > 3 ? 3 : 2;
+  if (total === 1) return out.set(-0.3, 0, -0.1);
+  let row = 0;
+  let n = k;
+  while (n >= side - row && row < side - 1) {
+    n -= side - row;
+    row++;
+  }
+  const s = side === 4 ? 0.58 : side === 3 ? 0.74 : 0.95;
+  return out.set((n - (side - 1) / 2) * s - 0.04, 0, (row - (side - 1) / 2) * s * 0.86 - 0.05);
+}
+const boxRavSize = (total: number) => (total >= 10 ? 0.54 : total > 3 ? 0.68 : 0.6);
 
 export class RushView {
   renderer: THREE.WebGLRenderer;
   scene = new THREE.Scene();
   cam = new THREE.OrthographicCamera(-5, 5, 9, -9, 0.1, 100);
   wide = 10;
-  /** A column's width, and how big things are to fit it. */
-  col = 3.2;
+  /** Half the width things are laid out in (it stops growing on a wide screen). */
+  half = 4.8;
   u = 1;
-  vats: VatView[] = [];
-  tubs: { group: THREE.Group; kick: number }[] = [];
-  seats: (GuestView | null)[] = [null, null, null];
-  private leaving: GuestView[] = [];
+  baskets: BasketView[] = [];
+  boxes: BoxView[] = [];
+  bags: { group: THREE.Group; kick: number }[] = [];
+  pans: { group: THREE.Group; ladle: THREE.Group; kick: number; glow: THREE.MeshBasicMaterial }[] = [];
+  bowl = new THREE.Group();
+  bowlPos = new THREE.Vector3();
+  bowlDip = 0;
+  private bowlKick = 0;
+  private bowlGlow!: THREE.MeshBasicMaterial;
   private stage = new THREE.Group();
-  private flies: Fly[] = [];
-  private pool: THREE.Mesh[] = [];
-  private geos = [0, 1, 2, 3].map((i) => ravGeometry(i));
+  private ravs: Rav[] = [];
+  private leaving: Leaving[] = [];
+  private cups: { mesh: THREE.Group; from: THREE.Vector3; to: () => THREE.Vector3; t: number; land: () => void }[] = [];
+  private inst: THREE.InstancedMesh[] = [];
   private specks: Speck[] = [];
   private speckMesh: THREE.InstancedMesh;
-  private speckColor = new THREE.Color();
+  private col = new THREE.Color();
   private burst: THREE.ShaderMaterial;
   private shakeAmt = 0;
   private time = 0;
   private m4 = new THREE.Matrix4();
-  private spare = 0;
+  private q = new THREE.Quaternion();
+  private q2 = new THREE.Quaternion();
+  private e = new THREE.Euler();
+  private v = new THREE.Vector3();
+  private s = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.cam.position.set(0, 0, 40);
     this.scene.background = new THREE.Color('#7c2a20');
-    this.scene.add(new THREE.HemisphereLight('#fff6e6', '#b98a66', 2.1));
-    const sun = new THREE.DirectionalLight('#fff1d6', 2.0);
+    this.scene.add(new THREE.HemisphereLight('#fff6e6', '#b98a66', 2.0));
+    const sun = new THREE.DirectionalLight('#fff1d6', 2.1);
     sun.position.set(-4, 9, 12);
     this.scene.add(sun, this.stage);
-    const sg = new THREE.SphereGeometry(1, 6, 5);
-    this.speckMesh = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial(), 220);
+    const ravMat = new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true });
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.InstancedMesh(ravGeometry(i), ravMat, 90);
+      m.frustumCulled = false;
+      m.setColorAt(0, this.col.set('#fff'));
+      this.inst.push(m);
+      this.scene.add(m);
+    }
+    this.speckMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 5), new THREE.MeshBasicMaterial(), 260);
     this.speckMesh.frustumCulled = false;
-    this.speckMesh.setColorAt(0, this.speckColor.set('#fff'));
+    this.speckMesh.setColorAt(0, this.col.set('#fff'));
     this.scene.add(this.speckMesh);
-    // The frenzy: a sunburst in the house colors, turning behind everyone.
     this.burst = new THREE.ShaderMaterial({
       transparent: true,
       depthWrite: false,
       uniforms: { t: { value: 0 }, a: { value: 0 }, asp: { value: 1 } },
       vertexShader: 'varying vec2 v; void main(){ v = uv - .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
       fragmentShader: `varying vec2 v; uniform float t,a,asp;
-        void main(){ vec2 p = vec2(v.x*asp, v.y-.13); float r = length(p); float k = fract(atan(p.y,p.x)/6.28318*9. + t*.35 + sin(r*9.-t*5.)*.09);
+        void main(){ vec2 p = vec2(v.x*asp, v.y-.1); float r = length(p); float k = fract(atan(p.y,p.x)/6.28318*9. + t*.35 + sin(r*9.-t*5.)*.09);
         vec3 c = k<.33 ? vec3(.93,.12,.09) : k<.66 ? vec3(1.,.78,.13) : vec3(.07,.55,.27); c = mix(vec3(1.,.97,.85), c, smoothstep(.02,.34,r)); gl_FragColor = vec4(c, a);
         #include <colorspace_fragment>
         }`,
@@ -105,10 +150,19 @@ export class RushView {
     quality.onChange = () => this.resize();
   }
 
-  colX(i: number) {
-    return (i - 1) * this.col;
+  basketX(i: number) {
+    return ((i - 1.5) * this.half) / 2 + (i < 2 ? -0.07 : 0.07);
   }
-  /** Screen pixels to the world (on the plane things are carried in), and back. */
+  bagX(i: number) {
+    return ((i - 1.5) * this.half) / 2;
+  }
+  boxX(i: number) {
+    return ((i - 1) * this.half * 2) / 3;
+  }
+  panX(i: number) {
+    // The cold table (ranch, mascarpone), then the hot one with the marinara.
+    return this.half * [0.78, 0.0, 0.39][i]!;
+  }
   world(px: number, py: number) {
     return new THREE.Vector3((px / window.innerWidth - 0.5) * this.wide, (0.5 - py / window.innerHeight) * TALL, 0);
   }
@@ -122,21 +176,22 @@ export class RushView {
     this.renderer.setPixelRatio(quality.ratio);
     this.renderer.setSize(w, h, false);
     const wide = (TALL * w) / h;
-    if (Math.abs(wide - this.wide) < 0.001 && this.vats.length) return;
+    if (Math.abs(wide - this.wide) < 0.001 && this.baskets.length) return;
     this.wide = wide;
     this.cam.left = -wide / 2;
     this.cam.right = wide / 2;
     this.cam.updateProjectionMatrix();
-    this.col = Math.min(4.1, wide / 3.02);
-    this.u = this.col / 3.2;
+    this.half = Math.min(6, wide / 2 - 0.04);
+    this.u = this.half / 4.75;
     this.build();
-    this.seats.forEach((g, i) => g && (g.homeX = this.colX(i)));
   }
 
   private build() {
     const S = this.stage;
     S.clear();
     const W = this.wide + 1;
+    const H = this.half;
+    const u = this.u;
     const box = (w: number, h: number, d: number, m: THREE.Material, x: number, y: number, z: number, to: THREE.Object3D = S) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
       b.position.set(x, y, z);
@@ -144,301 +199,451 @@ export class RushView {
       return b;
     };
     const std = (color: string, metalness = 0, roughness = 0.6) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
-    const wall = wallModel(Math.max(W, 14), 11, 4);
+    const wall = wallModel(Math.max(W, 14), 11, 5);
     wall.position.z = -12;
     S.add(wall);
-    const rays = new THREE.Mesh(new THREE.PlaneGeometry(W, 11), this.burst);
-    rays.position.set(0, 4, -11);
-    this.burst.uniforms.asp!.value = W / 11;
+    const rays = new THREE.Mesh(new THREE.PlaneGeometry(W, 9), this.burst);
+    rays.position.set(0, 6, -11);
+    this.burst.uniforms.asp!.value = W / 9;
     S.add(rays);
-    // The counter they're standing behind: wood on top, the checkerboard down the front.
-    box(W, 0.42, 5, woodMaterial(W / 5, 0.4), 0, ROW.counter, 4);
-    const c = document.createElement('canvas');
-    c.width = 64;
-    c.height = 32;
-    const x = c.getContext('2d')!;
-    for (let i = 0; i < 4; i++)
-      for (let j = 0; j < 2; j++) {
-        x.fillStyle = (i + j) % 2 ? '#1c1210' : '#fffdf6';
-        x.fillRect(i * 16, j * 16, 16, 16);
-      }
-    const check = new THREE.CanvasTexture(c);
-    check.colorSpace = THREE.SRGBColorSpace;
-    check.wrapS = THREE.RepeatWrapping;
-    check.magFilter = THREE.NearestFilter;
-    check.repeat.set(Math.round(W / 1.3), 1);
-    const front = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.62), new THREE.MeshBasicMaterial({ map: check }));
-    front.position.set(0, ROW.counter - 0.52, 6.6);
-    S.add(front);
-    // The floor behind the fryers, and the shelf the tubs are on.
-    box(W, 9.6, 0.2, woodMaterial(W / 5, 1.6), 0, -4.9, 1.5);
-    this.vats = [];
-    this.tubs = [];
+    // The ticket rail.
+    box(W, 0.26, 0.3, std('#c9d0d5', 0.4, 0.3), 0, ROW.rail, -4);
+    box(W, 0.07, 0.34, std('#8d969c', 0.4, 0.3), 0, ROW.rail - 0.14, -4);
     const steel = std('#cfd6db', 0.35, 0.3);
+    const lite = std('#eef2f4', 0.3, 0.25);
     const dark = std('#3a4147', 0.3, 0.4);
-    for (let i = 0; i < RUSH.vats; i++) {
-      const cx = this.colX(i);
-      const w = this.col * 0.94;
-      box(w, 4.5, 1.2, steel, cx, -3.35, 2.4);
-      box(w * 0.98, 0.1, 1.26, std('#eef2f4', 0.3, 0.25), cx, -1.12, 2.42);
-      box(w * 0.86, 0.95, 0.1, dark, cx, ROW.dial, 3.02);
-      // The well: dark, with the oil in it, tipped toward you so you can see in.
-      box(w * 0.9, 2.5 * Math.min(1.1, this.u), 0.1, std('#2a1606'), cx, ROW.vat + 0.18, 3.0);
+    // Two fryers, two baskets each.
+    for (const f of [-1, 1]) {
+      const cx = (f * H) / 2 + f * 0.07;
+      const w = H * 0.965;
+      box(w, 4.3, 1.2, steel, cx, 2.0, 2.4);
+      box(w * 0.99, 0.12, 1.3, lite, cx, 4.12, 2.42);
+      box(w * 0.94, 0.9, 0.1, dark, cx, ROW.dial, 3.02);
+      box(w * 0.94, 2.5, 0.1, std('#2a1606'), cx, ROW.basket + 0.1, 3.0);
       const oil = std('#a8630f', 0.1, 0.12);
       oil.emissive.set('#5a2c04');
-      const pool = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.84, 2.3 * Math.min(1.1, this.u)), oil);
-      pool.position.set(cx, ROW.vat + 0.18, 3.08);
+      const pool = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.9, 2.3), oil);
+      pool.position.set(cx, ROW.basket + 0.1, 3.08);
       S.add(pool);
+    }
+    const old = this.baskets;
+    this.baskets = [];
+    for (let i = 0; i < RUSH.baskets; i++) {
+      const cx = this.basketX(i);
       const glow = new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0, depthWrite: false });
-      const halo = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.98, 2.75 * Math.min(1.1, this.u)), glow);
-      halo.position.set(cx, ROW.vat + 0.18, 2.99 + 0.06);
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(H * 0.465, 2.5), glow);
+      halo.position.set(cx, ROW.basket + 0.1, 3.1);
       S.add(halo);
-      const basket = new THREE.Group();
+      const group = new THREE.Group();
       const tilt = new THREE.Group();
       tilt.rotation.x = 0.85;
-      tilt.add(stageBasketModel(2.25, 0.8, 1.75, 0.82));
-      basket.add(tilt);
-      const mat = new THREE.MeshStandardMaterial({ color: RAW, roughness: 0.8, vertexColors: true });
-      const ravs: THREE.Mesh[] = [];
-      for (let j = 0; j < RUSH.ravs; j++) {
-        const r = new THREE.Mesh(this.geos[j % 4], mat);
-        r.position.set(((j % 3) - 1) * 0.68, 0.34 + (j % 2) * 0.1, j < 3 ? -0.36 : 0.38);
-        r.rotation.set((Math.random() - 0.5) * 0.4, Math.random() * 6, (Math.random() - 0.5) * 0.4);
-        r.scale.setScalar(0.72);
-        r.visible = false;
-        tilt.add(r);
-        ravs.push(r);
-      }
-      basket.scale.setScalar(this.u * 1.02);
-      S.add(basket);
-      const pos = new THREE.Vector3(cx, ROW.vat, 4.4);
-      basket.position.copy(pos);
-      this.vats.push({ basket, ravs, mat, glow, oil, pos, finger: null, shown: 0, plunge: 0, kick: 0 });
+      const m = stageBasketModel(1.95, 0.8, 1.75, 0.84);
+      tilt.add(m);
+      group.add(tilt);
+      group.scale.setScalar(u);
+      const pos = new THREE.Vector3(cx, ROW.basket, 4.6);
+      group.position.copy(old[i]?.group.position ?? pos);
+      group.position.x = cx;
+      S.add(group);
+      this.baskets.push({ group, tilt, glow, pos, finger: null, plunge: 0, tip: 0 });
     }
-    // The tubs: the flavor's color all over, heaped with frozen ravs.
-    RUSH.flavors.forEach((f, i) => {
+    // The steel table: the bowl on the left, the sauces on the right.
+    box(W, 2.9, 0.4, std('#aeb7bd', 0.35, 0.34), 0, ROW.table - 0.05, 1.6);
+    box(W, 0.12, 0.6, lite, 0, 0.1, 2.0);
+    this.bowl = new THREE.Group();
+    const steelBowl = bowlModel();
+    steelBowl.rotation.x = 0.8;
+    steelBowl.scale.setScalar(1.12 * u);
+    this.bowl.add(steelBowl);
+    this.bowlPos.set(-H * 0.64, ROW.table - 0.02, 9);
+    this.bowl.position.copy(this.bowlPos);
+    S.add(this.bowl);
+    this.bowlGlow = new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0, depthWrite: false });
+    const bh = new THREE.Mesh(new THREE.CircleGeometry(1.5 * u, 32), this.bowlGlow);
+    bh.scale.y = 0.86;
+    bh.position.set(this.bowlPos.x, this.bowlPos.y + 0.05, 1.9);
+    S.add(bh);
+    this.pans = RUSH.sauces.map((s, i) => {
       const g = new THREE.Group();
-      const m = std(f.color, 0, 0.45);
-      const w = this.col * 0.88;
-      box(w, 2.05, 1.6, m, 0, -0.35, 0, g);
-      box(w * 1.05, 0.26, 1.8, std(f.color, 0, 0.3), 0, 0.72, 0, g);
-      const cold = new THREE.MeshStandardMaterial({ color: RAW, roughness: 0.85, vertexColors: true });
-      for (let j = 0; j < 9; j++) {
-        const r = new THREE.Mesh(this.geos[j % 4], cold);
-        r.position.set((((j * 0.618) % 1) - 0.5) * w * 0.78, 0.95 + (j % 3) * 0.17, -0.5 + (j % 3) * 0.3);
-        r.rotation.set(0.7 + (j % 4) * 0.2, j * 1.3, 0.3 * ((j % 3) - 1));
-        r.scale.setScalar(0.85 * this.u);
+      const w = H * 0.35;
+      const hot = s.id === 'marinara';
+      const glow = new THREE.MeshBasicMaterial({ color: '#ffd23f', transparent: true, opacity: 0, depthWrite: false });
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.1, 2.35), glow);
+      halo.position.set(0, -0.05, -0.6);
+      g.add(halo);
+      box(w, 2.1, 1, hot ? std('#8f989e', 0.4, 0.35) : std('#dfe6ea', 0.25, 0.3), 0, 0, 0, g);
+      box(w * 0.86, 1.18, 0.1, std('#5b656c', 0.4, 0.3), 0, 0.32, 0.5, g);
+      const sauce = std(SAUCE_COLORS[s.id] ?? '#fff', 0, 0.3);
+      sauce.emissive.set(SAUCE_COLORS[s.id] ?? '#fff').multiplyScalar(0.12);
+      box(w * 0.78, 1.04, 0.1, sauce, 0, 0.32, 0.56, g);
+      if (s.id === 'mascarpone') box(w * 0.3, 1.0, 0.1, std('#8d2150', 0, 0.3), w * 0.23, 0.32, 0.58, g);
+      const ladle = new THREE.Group();
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 8), lite);
+      rod.position.y = 0.75;
+      const cup = new THREE.Mesh(new THREE.SphereGeometry(0.27, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), std('#dfe5ea', 0.5, 0.25));
+      (cup.material as THREE.MeshStandardMaterial).side = THREE.DoubleSide;
+      ladle.add(rod, cup);
+      ladle.position.set(-w * 0.17, 0.32, 1);
+      ladle.rotation.z = -0.35;
+      g.add(ladle);
+      g.position.set(this.panX(i), ROW.table + 0.02, 3);
+      S.add(g);
+      return { group: g, ladle, kick: 0, glow };
+    });
+    // Where the boxes go: the wood table.
+    box(W, 3.35, 0.2, woodMaterial(W / 5, 0.6), 0, ROW.box - 0.05, 1.5);
+    const had = this.boxes;
+    this.boxes = Array.from({ length: RUSH.boxes }, (_, i) => {
+      const group = new THREE.Group();
+      const pos = new THREE.Vector3(this.boxX(i), ROW.box - 0.1, 6);
+      group.position.copy(pos);
+      S.add(group);
+      const b: BoxView = { group, model: null, pos, ticket: null, pop: 1, bump: 0 };
+      const t = had[i]?.ticket;
+      if (t) this.dressBox(b, t);
+      return b;
+    });
+    // The chest freezer, open, with the bags in it.
+    const white = std('#f2f7fa', 0, 0.4);
+    box(W, 3.4, 1, std('#b9dcec', 0, 0.8), 0, -7.6, 1.6);
+    box(W, 0.3, 2.4, white, 0, -5.98, 2.4);
+    box(W, 0.5, 5, white, 0, -8.98, 6);
+    const label = (text: string) => {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 72;
+      const x = c.getContext('2d')!;
+      x.fillStyle = '#17181a';
+      x.fillRect(0, 0, 256, 72);
+      x.fillStyle = '#fdfdf8';
+      x.font = '900 50px ui-monospace, Menlo, Consolas, monospace';
+      x.textAlign = 'center';
+      x.textBaseline = 'middle';
+      x.fillText(text, 128, 39);
+      const t = new THREE.CanvasTexture(c);
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    this.bags = RUSH.flavors.map((f, i) => {
+      const g = new THREE.Group();
+      const w = H * 0.46;
+      box(w, 2.0, 1.4, std(f.dot, 0, 0.5), 0, -0.55, 0, g);
+      box(w * 1.03, 0.2, 1.6, std(f.dot, 0, 0.35), 0, 0.5, 0, g);
+      const cold = new THREE.MeshStandardMaterial({ color: f.raw, roughness: 0.85, vertexColors: true });
+      const n = f.size > 1 ? 5 : 8;
+      for (let j = 0; j < n; j++) {
+        const r = new THREE.Mesh(ravGeometry(j % 4), cold);
+        r.position.set((((j * 0.618) % 1) - 0.5) * w * 0.72, 0.72 + (j % 3) * 0.17, -0.5 + (j % 3) * 0.3);
+        r.rotation.set(0.8 + (j % 4) * 0.2, j * 1.3, 0.3 * ((j % 3) - 1));
+        r.scale.setScalar(0.72 * u * (f.size > 1 ? 1.35 : 1));
         g.add(r);
       }
-      g.position.set(this.colX(i), ROW.tub, 5);
+      const tape = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.84, w * 0.236), new THREE.MeshBasicMaterial({ map: label(f.tape) }));
+      tape.position.set(0, -0.28, 0.75);
+      tape.rotation.z = [-0.03, 0.02, -0.015, 0.03][i] ?? 0;
+      g.add(tape);
+      g.position.set(this.bagX(i), ROW.bag, 5);
       S.add(g);
-      this.tubs.push({ group: g, kick: 0 });
+      return { group: g, kick: 0 };
     });
-    box(W, 0.5, 3, std(PALETTE.ink), 0, -9.0, 4);
+  }
+
+  private dressBox(b: BoxView, t: Ticket) {
+    b.ticket = t;
+    if (b.model) b.group.remove(b.model);
+    const n = t.lines.reduce((s, l) => s + l.n, 0);
+    const [first, ...rest] = t.lines;
+    const order = [first!, ...rest].map((l) => `${l.n} ${flavorOf(l.flavor).tape}`).join('\n');
+    // (The cups go in in the order they're poured; the empty ones are still owed.)
+    const m = clamshellModel(2.55, 0.5, 2.15, { paper: true, small: false, cups: t.cups.filter((c) => c.in).map((c) => c.sauce), cupSlots: t.cups.length, bigCups: n >= 10 || (first!.flavor === 'gooey' && n > 1), label: { name: t.name, order }, lidOpen: LID });
+    m.rotation.x = 0.95;
+    m.scale.setScalar(this.u * 0.99);
+    b.model = m;
+    b.group.add(m);
   }
 
   // ---- What happens ----
 
-  arrive(seat: number, matt: boolean) {
-    const g = new GuestView(matt, this.colX(seat), ROW.head, 1.12 * Math.min(1.12, this.u));
-    if (this.leaving.some((x) => x.homeX === g.homeX)) g.delay = 0.7;
-    this.seats[seat] = g;
-    this.scene.add(g.group);
-    return g;
+  print(i: number, t: Ticket) {
+    const b = this.boxes[i]!;
+    this.dressBox(b, t);
+    b.pop = 0;
   }
-  leave(seat: number, happy: boolean, after: number) {
-    const g = this.seats[seat];
-    this.seats[seat] = null;
-    if (!g) return;
-    this.leaving.push(g);
-    if (after > 0) window.setTimeout(() => g.leave(happy), after * 1000);
-    else g.leave(happy);
+  /** Nobody's coming for it: the box and what's in it go. */
+  dropBox(i: number) {
+    const b = this.boxes[i]!;
+    if (b.model) b.group.remove(b.model);
+    b.model = null;
+    b.ticket = null;
+    for (const r of this.ravs) if (r.place.kind === 'box' && r.place.i === i) this.bin(r, 0);
   }
-  clearGuests() {
-    for (const g of [...this.seats, ...this.leaving]) if (g) this.scene.remove(g.group);
-    this.seats = [null, null, null];
+  private bin(r: Rav, delay: number) {
+    r.gone = true;
+    r.fly = { from: this.at(r, new THREE.Vector3()).clone(), t: 0, dur: 0.55, delay, arc: 3 };
+  }
+
+  load(i: number, flavor: RushFlavor, n: number, from: number, landed: (k: number) => void) {
+    const bag = this.bags[RUSH.flavors.findIndex((f) => f.id === flavor)]!;
+    bag.kick = 1;
+    const raw = new THREE.Color(flavorOf(flavor).raw);
+    const each = Math.min(0.035, 0.24 / n);
+    for (let k = 0; k < n; k++)
+      this.ravs.push({
+        flavor, color: raw.clone(), place: { kind: 'basket', i }, slot: from + k, yaw: Math.random() * 6, tilt: (Math.random() - 0.5) * 0.5, spin: Math.random() * 9, gone: false,
+        fly: { from: bag.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.3 * this.u, 0.9, 6)), t: 0, dur: 0.34, delay: k * each, arc: 2.2, land: () => landed(k) },
+      });
+  }
+  plunge(i: number) {
+    const b = this.baskets[i]!;
+    b.plunge = 1;
+    this.spray(b.pos.x, b.pos.y - 0.2, '#ffcf5a', 14, 8);
+  }
+  dump(i: number, landed: (k: number) => void) {
+    const b = this.baskets[i]!;
+    b.finger = null;
+    b.tip = 1;
+    const mine = this.ravs.filter((r) => r.place.kind === 'basket' && r.place.i === i);
+    const had = this.ravs.filter((r) => r.place.kind === 'bowl').length;
+    mine.forEach((r, k) => {
+      const from = this.at(r, new THREE.Vector3()).clone().setZ(10);
+      r.place = { kind: 'bowl', i: 0 };
+      r.slot = had + k;
+      r.fly = { from, t: 0, dur: 0.24, delay: k * Math.min(0.022, 0.2 / mine.length), arc: 0.5, land: () => landed(k) };
+    });
+    window.setTimeout(() => (this.bowlKick = 1), 220);
+  }
+  /** Up out of the bowl through the salt, and down into the boxes. */
+  toss(to: { box: number; n: number; at: number }[], extra: number, sweet: boolean, landed: (k: number, box: number, last: boolean) => void) {
+    this.bowlKick = 1.6;
+    const mine = this.ravs.filter((r) => r.place.kind === 'bowl' && !r.gone);
+    let k = 0;
+    const each = Math.min(0.045, 0.42 / Math.max(1, mine.length));
+    for (const x of to)
+      for (let j = 0; j < x.n; j++) {
+        const r = mine[k];
+        if (!r) break;
+        const from = this.at(r, new THREE.Vector3()).clone().setZ(14);
+        r.place = { kind: 'box', i: x.box };
+        r.slot = x.at + j;
+        const n = k++;
+        const last = j === x.n - 1;
+        r.fly = { from, t: 0, dur: 0.5, delay: n * each, arc: 4.4, land: () => { this.boxes[x.box]!.bump = 1; landed(n, x.box, last); } };
+      }
+    for (let j = 0; j < extra; j++) {
+      const r = mine[k++];
+      if (r) this.bin(r, j * 0.05);
+    }
+    // Salt. (Powdered sugar, for a gooey.)
+    const { x, y } = this.bowlPos;
+    for (let i = 0; i < 34; i++) this.specks.push({ x: x + (Math.random() - 0.5) * 2.4, y: y + 2 + Math.random() * 1.6, z: 15, vx: (Math.random() - 0.5) * 2, vy: 1 + Math.random() * 2, g: 13, life: 0.75, max: 0.75, size: sweet ? 0.06 : 0.035 + Math.random() * 0.03, color: '#ffffff' });
+  }
+  cup(i: number, sauce: RushSauce, landed: () => void) {
+    const p = this.pans[RUSH.sauces.findIndex((s) => s.id === sauce)]!;
+    p.kick = 1;
+    const mesh = new THREE.Group();
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * this.u, 0.34 * this.u, 0.4 * this.u, 18), new THREE.MeshStandardMaterial({ color: SAUCE_COLORS[sauce], roughness: 0.3 }));
+    c.rotation.x = 0.95;
+    mesh.add(c);
+    this.scene.add(mesh);
+    const b = this.boxes[i]!;
+    this.cups.push({ mesh, from: p.group.position.clone().setZ(14), to: () => b.pos.clone().add(new THREE.Vector3(0.75 * this.u, -0.55, 8)), t: 0, land: () => {
+      if (b.ticket) this.dressBox(b, b.ticket);
+      b.bump = 1;
+      landed();
+    } });
+  }
+  /** Parsley, parm, the lid, and out. */
+  send(i: number) {
+    const b = this.boxes[i]!;
+    if (!b.model || !b.ticket) return;
+    // (Anything still in the air for it is in it.)
+    const mine = this.ravs.filter((r) => r.place.kind === 'box' && r.place.i === i && !r.gone);
+    for (const r of mine) r.fly = null;
+    this.ravs = this.ravs.filter((r) => !mine.includes(r));
+    const group = new THREE.Group();
+    group.position.copy(b.group.position).setZ(12);
+    b.group.remove(b.model);
+    group.add(b.model);
+    this.scene.add(group);
+    this.leaving.push({ box: { ...b, group }, ravs: mine, t: 0 });
+    for (let k = 0; k < 26; k++) this.specks.push({ x: b.pos.x + (Math.random() - 0.5) * 2, y: b.pos.y + 1.4 + Math.random() * 0.8, z: 25, vx: (Math.random() - 0.5), vy: -2 - Math.random() * 3, g: 8, life: 0.4, max: 0.4, size: 0.04 + Math.random() * 0.03, color: k % 2 ? '#3f8f2c' : '#fff7dc' });
+    b.model = null;
+    b.ticket = null;
+  }
+  burstBasket(i: number) {
+    const b = this.baskets[i]!;
+    for (const r of this.ravs) if (r.place.kind === 'basket' && r.place.i === i) r.color.copy(BURNT);
+    this.spray(b.pos.x, b.pos.y, '#c9793a', 18, 8);
+    this.spray(b.pos.x, b.pos.y, '#f3d9a4', 10, 6);
+    this.shake(0.4);
+  }
+  clearBasket(i: number) {
+    this.ravs = this.ravs.filter((r) => !(r.place.kind === 'basket' && r.place.i === i));
+    this.baskets[i]!.finger = null;
+  }
+  clear() {
+    this.ravs = [];
+    for (const l of this.leaving) this.scene.remove(l.box.group);
+    for (const c of this.cups) this.scene.remove(c.mesh);
     this.leaving = [];
-    for (const f of this.flies) this.free(f.mesh);
-    this.flies = [];
-    for (const v of this.vats) {
-      v.finger = null;
-      v.shown = 0;
+    this.cups = [];
+    for (const b of this.boxes) {
+      if (b.model) b.group.remove(b.model);
+      b.model = null;
+      b.ticket = null;
     }
+    for (const b of this.baskets) b.finger = null;
   }
 
-  private take(color: THREE.Color) {
-    let m = this.pool.pop();
-    if (!m) m = new THREE.Mesh(this.geos[this.spare++ % 4], new THREE.MeshStandardMaterial({ roughness: 0.75, vertexColors: true }));
-    (m.material as THREE.MeshStandardMaterial).color.copy(color);
-    m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-    m.visible = false;
-    this.scene.add(m);
-    return m;
-  }
-  private free(m: THREE.Mesh) {
-    this.scene.remove(m);
-    this.pool.push(m);
-  }
-  private fly(color: THREE.Color, from: THREE.Vector3, to: () => THREE.Vector3, o: { dur: number; delay: number; arc: number; s0: number; s1: number }, done: () => void) {
-    this.flies.push({ mesh: this.take(color), from, to, t: 0, ...o, spin: new THREE.Vector3(6 + Math.random() * 6, 4 + Math.random() * 6, 3), done });
-  }
-
-  /** A grip of frozen ravs leaps out of the tub and into the basket. */
-  load(vat: number, flavor: RushFlavor, landed: (n: number) => void) {
-    const v = this.vats[vat]!;
-    const tub = this.tubs[RUSH.flavors.findIndex((f) => f.id === flavor)]!;
-    tub.kick = 1;
-    v.shown = 0;
-    v.mat.color.set(RAW);
-    const raw = new THREE.Color(RAW);
-    for (let j = 0; j < RUSH.ravs; j++) {
-      const from = tub.group.position.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.4 * this.u, 1, 4));
-      this.fly(raw, from, () => new THREE.Vector3(v.pos.x + ((j % 3) - 1) * 0.6 * this.u, v.pos.y + 0.2, 9), { dur: 0.3, delay: j * 0.04, arc: 2.4, s0: 0.75 * this.u, s1: 0.72 * this.u }, () => {
-        v.shown = Math.max(v.shown, j + 1);
-        v.plunge = 1;
-        this.spray(v.pos.x, v.pos.y, '#ffcf5a', 3, 5);
-        landed(j);
-      });
-    }
-  }
-
-  /** The basket's thrown: the ravs go one after another down the hatch. */
-  throwTo(vat: number, seat: number, bite: (n: number, last: boolean) => void) {
-    const v = this.vats[vat]!;
-    const g = this.seats[seat];
-    const n = Math.max(1, RUSH.ravs);
-    v.shown = 0;
-    v.finger = null;
-    v.kick = 1;
-    if (!g) return;
-    g.openTo = 1;
-    const color = v.mat.color.clone();
-    const at = v.basket.position.clone();
-    for (let j = 0; j < n; j++) {
-      const from = at.clone().add(new THREE.Vector3(((j % 3) - 1) * 0.6 * this.u, 0.5, 5));
-      this.fly(color, from, () => g.mouthAt.clone().setZ(12), { dur: 0.24, delay: j * 0.05, arc: 1.5, s0: 0.95 * this.u, s1: 0.5 * this.u }, () => {
-        g.bite();
-        this.spray(g.mouthAt.x, g.mouthAt.y, '#e8a53a', 4, 5);
-        if (j === n - 1) g.openTo = 0;
-        bite(j, j === n - 1);
-      });
-    }
-  }
-
-  spray(x: number, y: number, color: string, n: number, speed: number, up = 0.6) {
+  spray(x: number, y: number, color: string, n: number, speed: number) {
     for (let i = 0; i < n && this.specks.length < 220; i++) {
       const a = Math.random() * Math.PI * 2;
-      const s = speed * (0.4 + Math.random() * 0.8);
-      const life = 0.35 + Math.random() * 0.4;
-      this.specks.push({ x, y, z: 13, vx: Math.cos(a) * s, vy: Math.sin(a) * s + speed * up, g: 18, life, max: life, size: 0.06 + Math.random() * 0.1, color } as Speck & { color: string });
+      const s = speed * (0.35 + Math.random() * 0.7);
+      const life = 0.3 + Math.random() * 0.35;
+      this.specks.push({ x, y, z: 13, vx: Math.cos(a) * s, vy: Math.sin(a) * s + speed * 0.6, g: 20, life, max: life, size: 0.05 + Math.random() * 0.08, color });
     }
   }
-  private puff(x: number, y: number, color: string, z = 3.4) {
-    if (this.specks.length >= 220) return;
-    const life = 0.7 + Math.random() * 0.4;
-    this.specks.push({ x: x + (Math.random() - 0.5) * 1.6 * this.u, y, z, vx: (Math.random() - 0.5) * 0.6, vy: 1.4 + Math.random(), g: -1, life, max: life, size: 0.07 + Math.random() * 0.09, color } as Speck & { color: string });
+  private puff(x: number, y: number, color: string, z: number, size = 0.07) {
+    if (this.specks.length >= 200) return;
+    const life = 0.6 + Math.random() * 0.4;
+    this.specks.push({ x: x + (Math.random() - 0.5) * 1.5 * this.u, y, z, vx: (Math.random() - 0.5) * 0.6, vy: 1.4 + Math.random(), g: -1, life, max: life, size: size + Math.random() * 0.08, color });
   }
   shake(a: number) {
     this.shakeAmt = Math.max(this.shakeAmt, a);
   }
 
-  private doneness(v: Vat, frenzy: boolean) {
-    const f = flavorOf(v.flavor!);
-    const c = v.cooked;
-    if (c < f.cook) return 0.44 * Math.pow(c / f.cook, 1.4);
-    if (frenzy || c < f.cook + f.gold) return 0.5 + 0.1 * Math.min(1, (c - f.cook) / f.gold);
-    return Math.min(1, 0.7 + (0.3 * (c - f.cook - f.gold)) / f.late);
+  /** Where a rav belongs, now, wherever the thing it's in has got to. */
+  private at(r: Rav, out: THREE.Vector3): THREE.Vector3 {
+    const k = r.slot;
+    if (r.place.kind === 'basket') {
+      const b = this.baskets[r.place.i]!;
+      if (flavorOf(r.flavor).size > 1) out.set(((k % 2) - 0.5) * 0.85, 0.35 + (k >> 2) * 0.25, (((k >> 1) % 2) - 0.5) * 0.8);
+      else out.set(((k % 3) - 1) * 0.52, 0.3 + Math.floor(k / 6) * 0.24, ((Math.floor(k / 3) % 2) - 0.5) * 0.66 - 0.12);
+      return b.tilt.localToWorld(out);
+    }
+    if (r.place.kind === 'bowl') {
+      const ring = k < 1 ? 0 : k < 7 ? 1 : 2;
+      const a = ring === 1 ? k * 1.047 : k * 0.69;
+      const rad = [0, 0.52, 0.86][ring]! * this.u;
+      return out.set(this.bowl.position.x + Math.cos(a) * rad, this.bowl.position.y + 0.08 + Math.sin(a) * rad * 0.62 + (ring === 0 ? 0.12 : 0), 12 + (ring === 0 ? 1.2 : 0.6 - Math.sin(a)));
+    }
+    const b = this.boxes[r.place.i]!;
+    const n = b.ticket ? b.ticket.lines.reduce((s, l) => s + l.n, 0) : 6;
+    boxSlot(n, k, out);
+    out.y = 0.22;
+    return b.model ? b.model.localToWorld(out) : out.multiplyScalar(this.u).add(b.pos);
+  }
+
+  private doneness(b: Basket, hot: boolean) {
+    const f = flavorOf(b.flavor!);
+    if (b.cooked < f.cook) return 0.44 * Math.pow(b.cooked / f.cook, 1.4);
+    if (hot || b.cooked < f.cook + f.gold) return 0.5 + 0.1 * Math.min(1, (b.cooked - f.cook) / f.gold);
+    return Math.min(0.86, 0.68 + (0.18 * (b.cooked - f.cook - f.gold)) / f.late);
   }
 
   render(sim: RushSim, dt: number, beat: number) {
     this.time += dt;
+    const T = this.time;
+    const u = this.u;
     const hot = sim.frenzy > 0;
     const U = this.burst.uniforms;
     U.t!.value += dt;
     U.a!.value += ((hot ? 1 : 0) - U.a!.value) * (1 - Math.exp(-dt * 7));
-    let look: { x: number; y: number } | null = null;
-    sim.vats.forEach((s, i) => {
-      const v = this.vats[i]!;
+    const ease = (k: number) => 1 - Math.exp(-dt * k);
+    sim.baskets.forEach((s, i) => {
+      const v = this.baskets[i]!;
       const d = s.flavor ? sim.doneness(s) : 'raw';
       const golden = !!s.flavor && d === 'golden';
-      const k = 1 - Math.exp(-dt * (v.finger ? 34 : 17));
-      const home = v.pos;
-      const b = v.basket.position;
-      v.plunge *= Math.exp(-dt * 9);
-      v.kick *= Math.exp(-dt * 8);
-      const bob = s.flavor ? Math.sin(this.time * 9 + i * 2) * 0.035 : 0.25;
-      const hop = golden && !v.finger ? Math.abs(Math.sin(this.time * 9)) * 0.22 : 0;
-      const tx = v.finger ? v.finger.x : home.x + (d === 'late' ? Math.sin(this.time * 55) * 0.05 : 0);
-      const ty = v.finger ? v.finger.y : home.y + bob + hop - v.plunge * 0.16;
+      const b = v.group.position;
+      v.plunge *= Math.exp(-dt * 8);
+      v.tip *= Math.exp(-dt * 7);
+      const inOil = !!s.flavor && s.hang <= 0;
+      const hop = golden && !v.finger ? Math.abs(Math.sin(T * 9)) * 0.2 : 0;
+      const tx = v.finger ? v.finger.x : v.pos.x + (d === 'late' ? Math.sin(T * 55) * 0.05 : 0);
+      const ty = v.finger ? v.finger.y : v.pos.y + (inOil ? Math.sin(T * 9 + i * 2) * 0.03 + hop - v.plunge * 0.25 : 0.42);
+      const k = ease(v.finger ? 34 : 18);
       b.x += (tx - b.x) * k;
       b.y += (ty - b.y) * k;
-      b.z = v.finger ? 9 : 4.4;
-      v.basket.rotation.z = v.finger ? THREE.MathUtils.clamp((tx - b.x) * -0.25, -0.5, 0.5) : v.basket.rotation.z * Math.exp(-dt * 10);
-      v.basket.scale.setScalar(this.u * (v.finger ? 1.12 : 1.02) * (1 + v.kick * 0.1));
-      if (s.flavor) rampColor(this.doneness(s, hot), v.mat.color);
-      v.mat.emissive.set(golden ? '#5a2a00' : '#000000');
-      v.mat.emissiveIntensity = golden ? 0.35 + 0.3 * Math.sin(this.time * 9) : 0;
-      v.ravs.forEach((r, j) => {
-        r.visible = !!s.flavor && j < v.shown;
-        if (s.flavor && !v.finger) r.position.y = 0.34 + (j % 2) * 0.1 + Math.sin(this.time * 7 + j * 1.9) * 0.05;
-      });
-      v.glow.color.set(d === 'late' ? '#ff3b1f' : d === 'burnt' ? '#1c1210' : '#ffd23f');
-      const g = golden ? 0.75 + 0.25 * Math.sin(this.time * 9) : s.flavor && d === 'late' ? 0.6 + 0.4 * Math.sin(this.time * 22) : 0;
-      v.glow.opacity += (g - v.glow.opacity) * (1 - Math.exp(-dt * 14));
-      if (s.flavor && !v.finger && Math.random() < dt * (golden ? 16 : 11)) this.puff(home.x, home.y + (Math.random() - 0.5), golden ? '#fff0a8' : '#ffd98a');
-      if (d === 'late' || d === 'burnt') if (s.flavor && Math.random() < dt * (d === 'burnt' ? 60 : 16)) this.puff(b.x, b.y + 0.6, d === 'burnt' ? '#2a211d' : '#6b5a50', 11);
-      if (v.finger) look = { x: b.x, y: b.y };
-      else if (golden && !look) look = { x: b.x, y: b.y };
-    });
-    this.tubs.forEach((t, i) => {
-      t.kick *= Math.exp(-dt * 11);
-      t.group.scale.set(1 + t.kick * 0.09, 1 - t.kick * 0.13, 1);
-      const on = sim.menu.includes(RUSH.flavors[i]!.id);
-      const y = on ? ROW.tub : ROW.tub - 5;
-      t.group.position.y += (y - t.group.position.y) * (1 - Math.exp(-dt * 7));
-    });
-    // Whoever wants what's in your hand opens wide as it comes.
-    const held = sim.vats.findIndex((_, i) => !!this.vats[i]!.finger);
-    this.seats.forEach((g, i) => {
-      if (!g) return;
-      const s = sim.seats[i];
-      g.cross = s && !hot ? Math.max(0, 1 - s.patience / Math.min(s.max, 12)) : 0;
-      g.joy = hot ? 1 : 0;
-      const flying = this.flies.length > 0 && g.chew > 0;
-      if (held >= 0 && !flying) {
-        const f = sim.vats[held]!.flavor;
-        const b = this.vats[held]!.basket.position;
-        const ready = f && sim.doneness(sim.vats[held]!) !== 'raw' && sim.wants(i, f);
-        g.openTo = ready ? 0.45 + 0.55 * Math.max(0, 1 - Math.hypot(b.x - g.homeX, (b.y - g.homeY) * 0.5) / 4.5) : 0;
-      } else if (!this.flies.length) g.openTo = hot ? 0.8 : 0;
-      g.update(dt, look, beat);
-    });
-    for (const g of this.leaving) g.update(dt, look, beat);
-    this.leaving = this.leaving.filter((g) => {
-      if (g.dead) this.scene.remove(g.group);
-      return !g.dead;
-    });
-    const landed: Fly[] = [];
-    this.flies = this.flies.filter((f) => {
-      if (f.delay > 0) {
-        f.delay -= dt;
-        return true;
+      b.z = v.finger ? 11 : 4.6;
+      v.group.rotation.z = v.finger ? THREE.MathUtils.clamp((tx - b.x) * -0.25, -0.5, 0.5) : v.group.rotation.z * Math.exp(-dt * 10);
+      v.group.scale.setScalar(u * (v.finger ? 1.08 : 1));
+      v.group.updateMatrixWorld(true);
+      v.glow.color.set(d === 'late' ? '#ff3b1f' : '#ffd23f');
+      const g = golden ? 0.75 + 0.25 * Math.sin(T * 9) : s.flavor && d === 'late' ? 0.6 + 0.4 * Math.sin(T * 22) : 0;
+      v.glow.opacity += (g - v.glow.opacity) * ease(14);
+      if (inOil && !v.finger && Math.random() < dt * (golden ? 20 : 14)) this.puff(v.pos.x, v.pos.y - 0.6 + Math.random() * 1.2, golden ? '#fff0a8' : '#ffd98a', 3.5);
+      if (s.flavor && (d === 'late' || d === 'burst') && Math.random() < dt * (d === 'burst' ? 50 : 14)) this.puff(b.x, b.y + 0.6, '#8a7568', 12, 0.12);
+      if (s.flavor && d !== 'burst') {
+        const f = flavorOf(s.flavor);
+        rampColor(this.doneness(s, hot), this.col);
+        const c = s.cooked / f.cook;
+        const raw = new THREE.Color(f.raw);
+        const cooked = this.col.clone().lerp(new THREE.Color(f.dot), f.blush);
+        raw.lerp(cooked, Math.min(1, Math.max(0, c)) ** 1.2);
+        for (const r of this.ravs) if (r.place.kind === 'basket' && r.place.i === i) r.color.copy(raw);
       }
-      f.mesh.visible = true;
-      f.t += dt / f.dur;
-      const p = Math.min(1, f.t);
-      const to = f.to();
-      f.mesh.position.lerpVectors(f.from, to, p);
-      f.mesh.position.y += Math.sin(p * Math.PI) * f.arc;
-      f.mesh.scale.setScalar((f.s0 + (f.s1 - f.s0) * p) * (1 + 0.25 * Math.sin(p * Math.PI)));
-      f.mesh.rotation.x += f.spin.x * dt;
-      f.mesh.rotation.y += f.spin.y * dt;
-      if (p < 1) return true;
-      this.free(f.mesh);
-      landed.push(f);
+    });
+    // The bowl.
+    this.bowlKick *= Math.exp(-dt * 8);
+    const bw = sim.bowl;
+    this.bowl.position.set(this.bowlPos.x, this.bowlPos.y + this.bowlKick * 0.35 - this.bowlDip * 0.25 + (bw ? Math.abs(Math.sin(T * 8)) * 0.07 : 0), 9);
+    this.bowl.rotation.z = Math.sin(T * 34) * 0.12 * this.bowlKick;
+    this.bowlGlow.opacity += ((bw ? 0.65 + 0.3 * Math.sin(T * 9) : 0) - this.bowlGlow.opacity) * ease(14);
+    // The sauces: one a box is waiting on glows.
+    RUSH.sauces.forEach((s, i) => {
+      const p = this.pans[i]!;
+      const on = RUSH.flavors.some((f) => f.sauce === s.id && sim.menu.includes(f.id));
+      p.kick *= Math.exp(-dt * 7);
+      p.group.position.x += ((on ? this.panX(i) : this.wide / 2 + 3) - p.group.position.x) * ease(7);
+      const owed = sim.tickets.filter((t) => t?.cups.some((c) => c.sauce === s.id && !c.in));
+      const only = owed.some((t) => t!.lines.every((l) => l.boxed));
+      p.glow.opacity += ((only ? 0.75 + 0.25 * Math.sin(T * 9) : owed.length ? 0.28 : 0) - p.glow.opacity) * ease(12);
+      p.ladle.position.y = 0.32 + Math.sin(p.kick * Math.PI) * 0.9;
+      p.ladle.rotation.z = -0.35 - Math.sin(p.kick * Math.PI) * 0.8;
+      if (s.id === 'marinara' && on && Math.random() < dt * 5) this.puff(p.group.position.x, p.group.position.y + 0.9, '#f3e9df', 4.6, 0.05);
+    });
+    // The boxes.
+    this.boxes.forEach((b, i) => {
+      b.pop = Math.min(1, b.pop + dt / 0.32);
+      b.bump *= Math.exp(-dt * 12);
+      const p = 1 + 2.7 * (b.pop - 1) ** 3 + 1.7 * (b.pop - 1) ** 2;
+      const t = sim.tickets[i];
+      const go = t && b.ticket === t && ready(t) ? Math.abs(Math.sin(T * 9)) * 0.16 : 0;
+      b.group.position.set(b.pos.x, b.pos.y - b.bump * 0.12 + go, 6);
+      b.group.scale.set(p * (1 + b.bump * 0.04), p * (1 - b.bump * 0.05), 1);
+      b.group.updateMatrixWorld(true);
+    });
+    this.leaving = this.leaving.filter((l) => {
+      l.t += dt;
+      const g = l.box.group;
+      const m = l.box.model!;
+      const shut = Math.min(1, l.t / 0.2);
+      (m.userData.hinge as THREE.Object3D).rotation.x = -LID * (1 - shut * shut);
+      const up = Math.max(0, l.t - 0.3);
+      g.position.y = l.box.pos.y + (l.t < 0.3 ? -Math.sin((l.t / 0.3) * Math.PI) * 0.15 : up * up * 60 + up * 6);
+      g.scale.setScalar(1 + Math.min(0.12, l.t * 0.5));
+      g.updateMatrixWorld(true);
+      if (g.position.y < 12) return true;
+      this.scene.remove(g);
       return false;
     });
-    for (const f of landed) f.done();
+    this.bags.forEach((t, i) => {
+      t.kick *= Math.exp(-dt * 11);
+      t.group.scale.set(1 + t.kick * 0.07, 1 - t.kick * 0.1, 1);
+      const y = sim.menu.includes(RUSH.flavors[i]!.id) ? ROW.bag : ROW.bag - 4;
+      t.group.position.y += (y - t.group.position.y) * ease(7);
+    });
+    this.cups = this.cups.filter((c) => {
+      c.t += dt / 0.3;
+      const p = Math.min(1, c.t);
+      c.mesh.position.lerpVectors(c.from, c.to(), p);
+      c.mesh.position.y += Math.sin(p * Math.PI) * 1.4;
+      if (p < 1) return true;
+      this.scene.remove(c.mesh);
+      c.land();
+      return false;
+    });
+    this.drawRavs(dt, beat);
     this.specks = this.specks.filter((s) => {
       s.life -= dt;
       s.vy -= s.g * dt;
@@ -446,20 +651,94 @@ export class RushView {
       s.y += s.vy * dt;
       return s.life > 0;
     });
-    this.specks.forEach((s, i) => {
+    const n = Math.min(260, this.specks.length);
+    for (let i = 0; i < n; i++) {
+      const s = this.specks[i]!;
       const r = s.size * Math.min(1, (s.life / s.max) * 2);
       this.m4.makeScale(r, r, r).setPosition(s.x, s.y, s.z);
       this.speckMesh.setMatrixAt(i, this.m4);
-      this.speckMesh.setColorAt(i, this.speckColor.set((s as Speck & { color: string }).color));
-    });
-    this.speckMesh.count = this.specks.length;
+      this.speckMesh.setColorAt(i, this.col.set(s.color));
+    }
+    this.speckMesh.count = n;
     this.speckMesh.instanceMatrix.needsUpdate = true;
     if (this.speckMesh.instanceColor) this.speckMesh.instanceColor.needsUpdate = true;
     this.shakeAmt *= Math.exp(-dt * 9);
-    const a = this.shakeAmt + (hot ? 0.035 : 0);
+    const a = this.shakeAmt + (hot ? 0.03 : 0);
     this.cam.position.x = (Math.random() - 0.5) * a;
     this.cam.position.y = (Math.random() - 0.5) * a;
     this.renderer.render(this.scene, this.cam);
+  }
+
+  private drawRavs(dt: number, beat: number) {
+    const count = [0, 0, 0, 0];
+    const put = (r: Rav, at: THREE.Vector3, size: number, lean: number) => {
+      const g = r.slot % 4;
+      if (count[g]! >= 90) return;
+      this.q.setFromEuler(this.e.set(lean + r.tilt * 0.4, 0, r.tilt));
+      this.q.multiply(this.q2.setFromEuler(this.e.set(0, r.yaw, 0)));
+      this.m4.compose(at, this.q, this.s.setScalar(size));
+      this.inst[g]!.setMatrixAt(count[g]!, this.m4);
+      this.inst[g]!.setColorAt(count[g]!, r.color);
+      count[g]!++;
+    };
+    const sizeOf = (r: Rav) => {
+      const f = flavorOf(r.flavor).size;
+      if (r.place.kind === 'basket') return 0.57 * f * this.u;
+      if (r.place.kind === 'bowl') return 0.66 * f * this.u;
+      const t = this.boxes[r.place.i]?.ticket;
+      return boxRavSize(t ? t.lines.reduce((s, l) => s + l.n, 0) : 6) * f * this.u;
+    };
+    const landed: (() => void)[] = [];
+    this.ravs = this.ravs.filter((r) => {
+      const f = r.fly;
+      if (!f) {
+        // (In a box they're laid out square; anywhere else they lie how they fell.)
+        if (r.place.kind === 'box') {
+          r.yaw += (Math.round(r.yaw / (Math.PI / 2)) * (Math.PI / 2) - r.yaw) * (1 - Math.exp(-dt * 14));
+          r.tilt *= Math.exp(-dt * 14);
+        }
+        put(r, this.at(r, this.v), sizeOf(r) * (1 + beat * 0.03), r.place.kind === 'bowl' ? 0.8 : 0.9);
+        return true;
+      }
+      if (f.delay > 0) {
+        f.delay -= dt;
+        // (Still sitting where it was, until it goes. A frozen one's still in the bag.)
+        if (r.color.r < 0.9 || r.place.kind !== 'basket') put(r, f.from, sizeOf(r), 0.9);
+        return true;
+      }
+      f.t += dt / f.dur;
+      const p = Math.min(1, f.t);
+      if (r.gone) this.v.set(this.half * 0.82, 8.4, 16);
+      else this.at(r, this.v);
+      const z = this.v.z;
+      this.v.lerpVectors(f.from, this.v, p);
+      this.v.y += Math.sin(p * Math.PI) * f.arc;
+      this.v.z = p < 1 ? 16 : z;
+      const lean = r.spin + f.t * 9;
+      const back = Math.min(1, p * 1.6);
+      put(r, this.v, sizeOf(r) * (1 + 0.28 * Math.sin(p * Math.PI)), p > 0.75 ? 0.9 : lean * (1 - back * 0.4));
+      if (p < 1) return true;
+      if (r.gone) return false;
+      r.fly = null;
+      if (f.land) landed.push(f.land);
+      return true;
+    });
+    for (const l of this.leaving) {
+      if (l.t > 0.2) continue;
+      const n = l.box.ticket!.lines.reduce((s, x) => s + x.n, 0);
+      for (const r of l.ravs) {
+        boxSlot(n, r.slot, this.v).setY(0.22);
+        l.box.model!.localToWorld(this.v);
+        r.tilt = 0;
+        put(r, this.v, boxRavSize(n) * flavorOf(r.flavor).size * this.u, 0.9);
+      }
+    }
+    this.inst.forEach((m, i) => {
+      m.count = count[i]!;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    });
+    for (const l of landed) l();
   }
 
   shot() {
