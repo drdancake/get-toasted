@@ -329,17 +329,33 @@ Fryers in front (two Pitcos, four baskets; the Castle 350 is wings only, out of 
     - *One arc, the old toss's timing.* Each rav flies one parabola from the tub to its lane, sideways at an even speed: 1 s up, 1.2 s down to the basket's mouth (the first toss was about 1.1 and 0.9; this one was 0.6 and 0.65). `oneRise`, `oneDrop`, `oneApex`.
     - *The close-up.* It leaves the tub small (0.55), grows to about twice basket size at the top, and settles back to basket size as it comes down. At the top it turns flat to the glass, still spinning about the axis that points at you, so the product is what you see. The top is between the neon sign and the ticket rail. `oneScaleStart`, `oneScalePeak`, `oneScaleEnd`, `oneFaceOn`, `oneFaceTilt`.
   - *The Rush (the front door now).* Dan: "I haven't visited this game in a while because it hasn't felt fun in a
-    while... make it fun." The diagnosis: an order took about eleven different gestures and only one of them (pull it
-    at golden) was a decision, and nearly every note was written in the first ten seconds, before the fun part. So the
-    Rush (`src/rush/`, numbers in `src/config/rush.ts`) is that one decision and its payoff, on one screen, for ninety
-    seconds. Tap a tub and it fries; flick the basket at whoever ordered it when it's golden. Rules it keeps: a throw
-    nobody can take goes back in the oil and costs nothing; a burnt basket empties itself; a slip drops the multiplier
-    one step, never to nothing; harder is more guests, bigger orders and less patience, never a new gesture. Golden
-    baskets light the GET TOASTED sign a letter at a time, and all ten is the payoff: eight seconds where the fryers
-    fill themselves, nothing burns, everybody eats anything and it pays double. The first run teaches with a pointing
-    hand and no words. The full kitchen is one tap away on the title (or `?v=kitchen`), unchanged but for smaller ravs
-    in the freezer and free misses. `src/rush/sim.ts` has no screen in it, so it can be balanced by simulated players:
-    a first-timer takes about $500, a casual $4-5k, a sharp player about $10k.
+    while... make it fun." The diagnosis: an order took about eleven different gestures and nearly every note was
+    written in the first ten seconds. The first answer (2026-12-28) was a customer game: tap a tub, flick a basket at
+    a cartoon face. Dan: "less amusing now... it makes me uncomfortable how nonspecific it has become. It's meant to at
+    the very least emulate the experience of a frycook at STL Toasted specifically... I'd like the design to iron out a
+    lot of friction. It doesn't at all need to perfectly simulate the experience, but it needs to be authentic to that
+    experience." So it was rebuilt the same day as **the cook's view of a lunch shift** (`src/rush/`, numbers and
+    Matt's extra lines in `src/config/rush.ts`): eleven to three in two minutes, one screen, the real steps in their
+    real order, one stroke each.
+    - *The line.* A ticket prints (the name, the count, a day-dot, a swap in red) and its box is on the table with the
+      name going on the lid in Sharpie. **Drop:** tap a bag; the count the ticket wants goes in a basket, hangs a
+      moment, drops, and the timer clicks on and counts down the real minutes (BEEF 4:45). **Batch:** tap again before
+      it drops and the next ticket's go in with them. **Pull:** drag the basket down to the steel bowl. **Salt and
+      toss:** flick (or tap) the bowl; they go up through the salt and land in the boxes that want them, 3-2-1 or
+      4-3-2-1 with the cup in the corner. **Sauce:** tap the pan; its tape has the day-dots of what it goes out with.
+      **Send:** tap the box; parsley, parm, lid, ticket on the spike.
+    - *True to the line.* You see tickets and names, not faces. Ravs burst, they don't burn. Gooey gets powdered sugar.
+      Extra ravs are Matt's. Lunch hits at half twelve, there's a breath about two, last call is before three.
+      Prices are the menu's. Matt is in the window and says one thing at a time, about what just happened.
+    - *Friction out.* Counting, aiming, draining, choosing a box, naming it, arranging, the walk to a station. Nothing
+      you didn't choose to risk costs food: pulled early, it goes back in the oil; a wrong sauce doesn't pour.
+    - *GET TOASTED* is flow, not a power-up: all ten letters lit (a golden box is one, a batch is another) and for
+      twelve seconds the oil's fast, nothing bursts, nobody minds waiting, and the only thing slowing you down is you.
+    - *Measured with simulated cooks and a touch bot:* first box out in about ten seconds; almost no time with nothing
+      to do; a stranger gets about 9 boxes out ($140), a casual player 21, a quick one 33 ($890).
+    - *Not the Arch slingshot,* unless it can be made compelling (Dan: "it doesn't feel good, yet").
+    - The full kitchen is one tap away on the title (or `?v=kitchen`), unchanged but for smaller ravs in the freezer
+      and free misses.
   - *Pass 2, the backlog's story (next).* Online orders: when it's slow Matt turns them on; ASAP ones go straight to the rail, scheduled ones wait to the side with a pickup time and are best fired to finish as the guest arrives. Needs from Dan: what an online ticket looks like and where a scheduled one physically waits. And everything you can use next glows.
   - *Pass 3, the microgames.* Sauce, naming, plating and garnish each become a few-second burst: a big word, one gesture, a snap. Proposed: the quick gesture gets the order out, the old careful version is what a perfect looks like. Dan to confirm.
   - *Pass 4, the cabinet frame.* Attract reel, the scoreboard, stars per shift, a rush at last call.
