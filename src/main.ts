@@ -1,8 +1,10 @@
 import './style.css';
 
 // ?v=tap opens the first tap-the-buttons build, ?v=toss1 the first toss toy.
-// Everything else gets the shift: fryer station plus freezer and pass microgames.
+// ?v=kitchen opens the full kitchen (the shift: freezer, fryers, bowl, boxes), which is also a button on the title.
+// Everything else gets the Rush: ninety seconds, one screen, two gestures.
 const version = new URLSearchParams(location.search).get('v');
 if (version === 'tap') void import('./tap-main');
 else if (version === 'toss1') void import('./toss/main');
-else void import('./shift/main');
+else if (version === 'kitchen') void import('./shift/main');
+else void import('./rush/main');

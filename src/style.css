@@ -1744,3 +1744,6 @@ body.kick .strip.hud .score { animation: till-kick 0.9s ease-out; }
 .sling-coach.grab b, .sling-coach.grab i { animation: coach-tap 1.4s ease-in-out infinite; }
 .sling-coach.grab u { top: -104px; font-size: 13px; padding: 5px 12px; animation: none; }
 @keyframes coach-tap { 0%, 100% { transform: scale(1.25); opacity: 0.2; } 50% { transform: scale(0.9); opacity: 1; } }
+
+/* (the full kitchen's title) The way back to the Rush. */
+.screen .build .to-rush { position: fixed; right: 12px; top: calc(env(safe-area-inset-top) + 34px); z-index: 5; padding: 9px 14px; border-radius: 99px; background: var(--red); color: #fff; font-size: 12px; font-weight: 900; text-decoration: none; opacity: 1; }
